@@ -5,7 +5,7 @@ receipt.py — render a satoshi receipt for paid L402 calls.
 Reads a JSON array of paid calls from stdin (or argv[1]) and prints a markdown
 receipt: one row per call plus totals. Each entry: {"source", "sats", "what"}.
 
-  echo '[{"source":"FRED USD/JPY","sats":5,"what":"DEXJPUS"}]' | python receipt.py
+  python receipt.py '[{"source":"FRED USD/JPY","sats":5,"what":"DEXJPUS"}]'
 
 "sats" is required on every entry: a call whose cost we can't read is an UNKNOWN
 cost, not a free one, and a receipt that under-reports the total is worse than

@@ -88,12 +88,13 @@ routes. Both take the key in the `X-API-Key` header:
   `403` here.
 
 If the host has a shell, read them without echoing the key. The key goes into a
-shell variable and from there into the header; it never reaches the output:
+shell variable and from there into the header, which `curl` reads from stdin
+(`-H @-`), so it never reaches the output or the process list:
 
 ```bash
 LE_KEY="${LIGHTNING_ENABLE_API_KEY:-$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.lightning-enable/config.json")))["lightningEnableApiKey"])')}"
-curl -s https://api.lightningenable.com/api/merchant/subscription/renew -H "X-API-Key: $LE_KEY"
-curl -s https://api.lightningenable.com/api/merchant/subscription -H "X-API-Key: $LE_KEY"
+printf 'X-API-Key: %s\n' "$LE_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription/renew
+printf 'X-API-Key: %s\n' "$LE_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription
 ```
 
 PowerShell:

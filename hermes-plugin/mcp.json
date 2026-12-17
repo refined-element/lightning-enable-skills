@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "lightning-enable": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "lightning-enable-mcp==2.6.0"
+      ],
+      "env": {
+        "NWC_CONNECTION_STRING": "${NWC_CONNECTION_STRING}",
+        "STRIKE_API_KEY": "${STRIKE_API_KEY}",
+        "LND_REST_HOST": "${LND_REST_HOST}",
+        "LND_MACAROON_HEX": "${LND_MACAROON_HEX}",
+        "LND_TLS_CERT_PATH": "${LND_TLS_CERT_PATH}",
+        "OPENNODE_API_KEY": "${OPENNODE_API_KEY}",
+        "OPENNODE_ENVIRONMENT": "${OPENNODE_ENVIRONMENT}",
+        "WALLET_PRIORITY": "${WALLET_PRIORITY}",
+        "LIGHTNING_ENABLE_API_KEY": "${LIGHTNING_ENABLE_API_KEY}"
+      }
+    }
+  }
+}

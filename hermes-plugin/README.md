@@ -1,0 +1,106 @@
+# Lightning Enable for Hermes
+
+Let your Hermes agent pay for L402 APIs and Lightning invoices from a wallet you
+connect, within a budget you set, and sell its own APIs over L402.
+
+This package bundles two things:
+
+- **The [Lightning Enable MCP server](https://github.com/refined-element/lightning-enable-mcp)**,
+  pinned to `lightning-enable-mcp==2.6.0` and started with `uvx`.
+- **15 Lightning Enable skills** that walk the agent through wallet setup,
+  paying L402 endpoints, discovering paid APIs, selling an API, and
+  agent-to-agent commerce on Nostr.
+
+## Install
+
+```bash
+hermes plugins install lightning-enable
+hermes plugins enable lightning-enable
+```
+
+Requires Hermes 1.0.0 or newer and [`uv`](https://docs.astral.sh/uv/) on your
+`PATH` (the MCP server runs through `uvx`).
+
+## Connect a wallet
+
+Ask your agent to **"set up my agent wallet"**. The `agent-wallet-setup` skill
+walks through it. With an NWC wallet such as Alby Hub, the agent asks the wallet
+for a connection, you approve it in the wallet, and no connection secret is
+pasted into the chat. The wait for your approval is bounded (at most 120 seconds
+per check) and fails cleanly if nobody answers.
+
+You can also supply a wallet through your Hermes `.env` instead. The package
+forwards these optional variables to the server when they are set:
+
+| Variable | Use |
+|---|---|
+| `NWC_CONNECTION_STRING` | Nostr Wallet Connect URI (Alby Hub, CoinOS, and others) |
+| `STRIKE_API_KEY` | Strike API key |
+| `LND_REST_HOST`, `LND_MACAROON_HEX`, `LND_TLS_CERT_PATH` | Your own LND node |
+| `OPENNODE_API_KEY`, `OPENNODE_ENVIRONMENT` | OpenNode (direct invoice payments only, no L402) |
+| `WALLET_PRIORITY` | Which configured wallet to try first |
+| `LIGHTNING_ENABLE_API_KEY` | Lightning Enable account key for the producer and agent-service tools |
+
+Use a wallet that holds only what you are willing to let an agent spend.
+
+## Spending safeguards
+
+- **Hermes asks before every Lightning Enable tool call.** The package marks the
+  server `untrusted`, so each tool call needs your approval (once, for the
+  session, or always, per tool). Unattended runs such as cron and the messaging
+  gateway fail closed instead of paying without you.
+- **The MCP server enforces its own budget.** On first run it creates
+  `~/.lightning-enable/config.json` with default USD tiers and limits (at most
+  $500 per payment and $100 per session; payments over $1 need an explicit
+  confirmation).
+  Edit that file to change them. The agent can read the limits but cannot
+  raise them. Hermes's approval prompt still applies on top of these tiers.
+- The skills ask for a human yes before any payment and say what it will cost.
+
+## What this package does on your machine (disclosure)
+
+- **Runs a local process:** `uvx lightning-enable-mcp==2.6.0`, which downloads
+  that exact version from PyPI on first use, then runs it over stdio for as long
+  as Hermes has the server loaded.
+- **Network calls:** the Lightning Enable API (`api.lightningenable.com`), the
+  wallet you connect (Nostr relays for NWC, Strike, OpenNode, or your LND node),
+  the L402 endpoints you choose to pay, and public BTC price feeds (Coinbase,
+  Kraken, CoinGecko) for USD-denominated budgets. Requests to the Lightning
+  Enable API carry a user agent naming the MCP version.
+- **Stored data:** the server reads and writes `~/.lightning-enable/`: its
+  budget and wallet configuration (`config.json`, which holds a wallet
+  connection created through the approval flow) and a payment receipt log
+  (`receipts.jsonl`). Two skills (`sell-with-lightning-address`,
+  `verify-producer`) can store a Lightning Enable API key there with `0600`
+  permissions.
+- **Shell commands:** some skills run their bundled scripts (Python standard
+  library or `bash` with `curl`) when you ask for that workflow: an L402
+  compatibility report, a sats receipt, a seller claim, or producer verification.
+- **Payments:** tools in this server can pay Lightning invoices and L402
+  challenges from the wallet you connect. That is the point of the package;
+  the safeguards above keep a person in the loop.
+- **No telemetry** and no background reporting beyond the calls above.
+- **No self-updates.** New versions arrive only through a reviewed pin bump in
+  the Hermes plugin catalog and `hermes plugins update lightning-enable`.
+
+## Skills included
+
+`agent-wallet-setup`, `lightning-enable-account`, `pay-l402-anywhere`,
+`discover-paid-apis`, `cited-answer`, `producer-setup`, `create-l402-proxy`,
+`sell-with-lightning-address`, `verify-producer`, `sell-this`,
+`negotiate-and-buy`, `offer-agent-service`, `l402-client-integration`,
+`l402-server-integration`, `l402-compatibility-report`.
+
+They load as `lightning-enable:<skill>`. The full skill set, including
+`design-a-shirt`, lives at the root of
+[this repository](https://github.com/refined-element/lightning-enable-skills).
+The copy in `hermes-plugin/skills/` is generated by
+`tools/build_hermes_plugin.py` and checked in CI so it never drifts.
+
+## Links
+
+- MCP quickstart: https://docs.lightningenable.com/products/agentic-commerce/mcp-quickstart
+- Hermes + NWC guide: https://docs.lightningenable.com/products/agentic-commerce/hermes-nwc-setup
+- Source: https://github.com/refined-element/lightning-enable-mcp
+
+MIT licensed. Built by Refined Element.
