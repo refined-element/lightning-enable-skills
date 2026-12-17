@@ -102,6 +102,23 @@ and settlement.
 
 ## Install
 
+### Hermes
+
+Hermes users can install the Lightning Enable MCP server and 15 of these skills
+as one plugin from [`hermes-plugin/`](hermes-plugin/):
+
+```bash
+hermes plugins install lightning-enable
+hermes plugins enable lightning-enable
+```
+
+The catalog pins an exact commit, Hermes asks before every Lightning Enable tool
+call, and `hermes-plugin/skills/` is generated from `skills/` by
+`tools/build_hermes_plugin.py` (CI fails if the copy drifts). See
+[hermes-plugin/README.md](hermes-plugin/README.md) for what it runs and stores.
+
+### Claude Code and other skill hosts
+
 Skills live in `~/.claude/skills/` (personal, all projects) or `.claude/skills/`
 (per-project). A skill is instructions your agent acts on, and several of these
 can spend from a wallet — so install them from a pinned commit, verified against
@@ -114,17 +131,17 @@ cd lightning-enable-skills
 # Read the installer, then check it against the digest the manifest records.
 # This is the one step nothing can do for you: it is what makes the rest trustworthy.
 sha256sum tools/install_skills.py
-python3 -c "import json; print(json.load(open('manifests/170bd323b69e7fc11300d59e81097d746341eb35.json'))['installer_sha256'])"
+python3 -c "import json; print(json.load(open('manifests/2f325e4d5980c0e4e531071f61dc0f114e310188.json'))['installer_sha256'])"
 
 # Stage the pinned bundle somewhere that is NOT a skills folder. The commit
 # comes from the manifest, so there is no version for you to type.
 python3 tools/install_skills.py fetch \
-    --manifest manifests/170bd323b69e7fc11300d59e81097d746341eb35.json \
+    --manifest manifests/2f325e4d5980c0e4e531071f61dc0f114e310188.json \
     --staging ./le-skills-staging
 
 # Verify the whole bundle against that local manifest, then install
 python3 tools/install_skills.py install \
-    --manifest manifests/170bd323b69e7fc11300d59e81097d746341eb35.json \
+    --manifest manifests/2f325e4d5980c0e4e531071f61dc0f114e310188.json \
     --staging ./le-skills-staging \
     --dest ~/.claude/skills \
     --skill agent-wallet-setup

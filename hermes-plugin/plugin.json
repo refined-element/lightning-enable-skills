@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lightning-enable",
+  "version": "1.0.0",
+  "description": "Let your agent pay for L402 APIs and Lightning invoices from a wallet you connect, within a budget you set, and sell its own APIs over L402. Bundles the Lightning Enable MCP server (pinned) and 15 Lightning Enable skills.",
+  "author": {
+    "name": "Refined Element",
+    "url": "https://github.com/refined-element"
+  },
+  "homepage": "https://docs.lightningenable.com/products/agentic-commerce/mcp-quickstart",
+  "repository": "https://github.com/refined-element/lightning-enable-skills/tree/main/hermes-plugin",
+  "license": "MIT",
+  "keywords": [
+    "lightning",
+    "bitcoin",
+    "l402",
+    "payments",
+    "mcp",
+    "nwc",
+    "agentic-commerce"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "lightning-enable": {
+          "trust": "untrusted",
+          "timeout": 180
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+<svg width="1200" height="600" viewBox="0 0 1200 600" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0D1B2A"/><stop offset="100%" stop-color="#05090F"/></linearGradient>
+<linearGradient id="boltGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFB300"/><stop offset="100%" stop-color="#F7931A"/></linearGradient>
+<linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F7931A"/><stop offset="100%" stop-color="#00D4FF"/></linearGradient>
+</defs>
+<rect width="1200" height="600" fill="url(#bg)"/>
+<g transform="translate(250,290) scale(1.55)">
+<circle cx="0" cy="10" r="80" fill="none" stroke="url(#ringGrad)" stroke-width="16" stroke-linecap="round" stroke-dasharray="450" stroke-dashoffset="80" transform="rotate(-45 0 10)"/>
+<path d="M5 -70 L-45 20 H-5 L-15 70 L55 -20 H10 Z" fill="url(#boltGrad)"/>
+</g>
+<g font-family="Inter, Helvetica Neue, Arial, sans-serif">
+<text x="470" y="250" font-size="68" font-weight="700" fill="#FFFFFF">Lightning Enable</text>
+<text x="472" y="315" font-size="30" fill="#F7931A" font-weight="600">L402 payments for Hermes agents</text>
+<text x="472" y="380" font-size="25" fill="#C9D3DE">Pay APIs and invoices from your own wallet,</text>
+<text x="472" y="418" font-size="25" fill="#C9D3DE">within a budget you set. Sell your APIs over L402.</text>
+<text x="472" y="482" font-size="21" fill="#00D4FF" font-family="JetBrains Mono, Menlo, monospace">hermes plugins install lightning-enable</text>
+</g>
+</svg>
