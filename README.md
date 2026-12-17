@@ -168,6 +168,23 @@ installs the [Lightning Enable MCP](https://github.com/refined-element/lightning
 connects a wallet, sets a spend ceiling, and proves the loop with a 1-sat
 payment.
 
+### Quick install with the `skills` CLI
+
+The open [`skills`](https://github.com/vercel-labs/skills) CLI
+([skills.sh](https://skills.sh)) installs these skills into Claude Code, Cursor,
+Codex, and other agents in one command:
+
+```bash
+npx skills add refined-element/lightning-enable-skills                          # pick skills interactively
+npx skills add refined-element/lightning-enable-skills --skill pay-l402-anywhere  # just one
+```
+
+This copies the current `main` branch without checking it against a reviewed
+manifest. It's convenient for trying the skills; use the pinned, verified
+install above for anything that spends from a wallet you care about. The CLI
+sends anonymous install telemetry to skills.sh; set `DISABLE_TELEMETRY=1` to
+turn it off.
+
 ## How a skill works (30 seconds)
 
 A skill is a folder with a `SKILL.md` (YAML frontmatter + instructions) and
