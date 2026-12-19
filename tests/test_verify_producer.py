@@ -365,7 +365,6 @@ class Fake:
         curl = self.bin / "curl"
         curl.write_text(FAKE_CURL, encoding="utf-8", newline="\n")
         curl.chmod(curl.stat().st_mode | stat.S_IEXEC)
-        (self.config / "config.json").write_text('{"lightningEnableApiKey":"le_test_key"}', encoding="utf-8")
 
     def answer(self, body: str, code: int = 200, n: int | None = None):
         suffix = "" if n is None else f".{n}"
@@ -385,7 +384,9 @@ class Fake:
         env["LE_API_BASE"] = "https://verify.invalid"
         env["LE_POLL_INTERVAL"] = "0"
         env.pop("LE_KEY_FILE", None)
+        env["LIGHTNING_ENABLE_SHELL_API_KEY"] = "le_test_key"  # dummy, set the way an operator would
         env.update(extra_env or {})
+        env = {k: v for k, v in env.items() if v is not None}
         return subprocess.run([BASH, SCRIPT.as_posix(), *args], capture_output=True, text=True, env=env)
 
 
@@ -594,18 +595,18 @@ def test_list_reports_a_refusal(fake: Fake):
 
 
 @needs_bash
-def test_a_key_file_overrides_config_json(fake: Fake, tmp_path: Path):
-    key = tmp_path / "claim-p-1.key"
-    key.write_text("le_claim_key\n", encoding="utf-8")
+def test_the_key_comes_from_the_shell_variable_on_stdin(fake: Fake):
     fake.answer(state_body())
-    result = fake.run("state", "p-1", extra_env={"LE_KEY_FILE": key.as_posix()})
+    result = fake.run("state", "p-1")
     assert result.returncode == 0, result.stderr
-    assert "X-API-Key: le_claim_key" in (fake.dir / "stdin.log").read_text(encoding="utf-8")
+    assert "X-API-Key: le_test_key" in (fake.dir / "stdin.log").read_text(encoding="utf-8")
+    assert all("le_test_key" not in call for call in fake.calls)
 
 
 @needs_bash
 def test_no_key_means_no_request(fake: Fake):
-    (fake.config / "config.json").unlink()
-    result = fake.run("state", "p-1")
-    assert result.returncode == 1 and "LE_KEY_FILE" in result.stderr
+    # A config.json holding a key is ignored: the scripts never read key files.
+    (fake.config / "config.json").write_text('{"lightningEnableApiKey":"le_file_key"}', encoding="utf-8")
+    result = fake.run("state", "p-1", extra_env={"LIGHTNING_ENABLE_SHELL_API_KEY": None})
+    assert result.returncode == 1 and "LIGHTNING_ENABLE_SHELL_API_KEY" in result.stderr
     assert not fake.calls

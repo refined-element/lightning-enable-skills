@@ -22,8 +22,9 @@ checkout page.
 3. **Renews, with your yes.** It shows the quoted sats and the paid-through date
    the payment produces, checks the wallet and the budget, waits for your yes,
    then calls `renew_lightning_enable_subscription` capped at the quoted price.
-4. **Verifies.** It reads the credit back from the subscription endpoint and
-   the wallet's durable receipt log.
+4. **Verifies.** It reads the credit back from the wallet's durable receipt
+   log and `l402_producer` status, and from the subscription record (dashboard,
+   or the optional shell read) for the paid-through date.
 5. **Reads a lapse.** An API call that returns `403` with
    `action_required: "renew_subscription"` and a `renew.endpoint` means the
    sats period ended. The skill tells that apart from a card problem or a
@@ -36,15 +37,24 @@ The server sets the price. The skill never quotes one from memory; see
 
 - [Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)
   **2.1.0 or later** (the version that adds the renewal tool).
-- Your merchant API key, in `LIGHTNING_ENABLE_API_KEY` or in
-  `~/.lightning-enable/config.json`. The environment variable wins when both
-  are set. Restart the MCP after a key is written.
+- Your merchant API key, configured in the MCP server (it loads the key
+  itself; restart the MCP after a key is written). On Hermes, use the server
+  bundled in the Lightning Enable plugin at its pinned version.
 - To renew: a funded wallet that returns Lightning preimages, such as a Nostr
   Wallet Connect (NWC) wallet (CoinOS, Alby Hub, CLINK), an LND node, or Strike.
   OpenNode and Primal cannot pay an L402 challenge.
-- Optional: a shell for the two read-only `curl` calls. Without one, the
-  dashboard's Settings page shows the same plan, paid-through date, and renewal
-  price.
+- The renewal quote and the subscription record: the dashboard's Settings page
+  shows the plan, paid-through date, and renewal price. Optionally, the two
+  read-only `curl` calls, which run only if you set
+  `LIGHTNING_ENABLE_SHELL_API_KEY` for the agent's shell yourself.
+
+**Setup change:** the skill's shell commands no longer read the key out of
+`~/.lightning-enable/config.json`. A shell read is a separate action from the
+MCP tool calls: approving the MCP tools does not cover it, so the skill asks
+for your yes first, and your host's own shell rules apply on top. It uses only the
+variable you set. That variable holds your full merchant key; providing it
+this way keeps it out of chat and out of files the agent reads, but does not
+limit what the key can do.
 
 ## Try it
 

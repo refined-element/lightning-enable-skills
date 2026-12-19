@@ -34,7 +34,10 @@ README = REPO_ROOT / "README.md"
 ARGS_BY_TOOL = {
     "l402_producer": {
         "create": {"resource", "price_sats", "description"},
-        "verify": {"macaroon", "preimage"},
+        # verify with proxy_id (and optional method) is the ownership check in the
+        # pinned lightning-enable-mcp 2.6.0 (server.py is_ownership_verify).
+        "verify": {"macaroon", "preimage", "proxy_id", "method"},
+        "verification_token": {"proxy_id", "method", "reissue"},
         "configure_receive": {"nwc_connection_string"},
         "status": {"limit"},
         "create_proxy": {"name", "target_base_url", "description", "default_price_sats"},

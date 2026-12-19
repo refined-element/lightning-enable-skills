@@ -43,6 +43,14 @@ single resource rather than a whole URL, use [`sell-this`](../sell-this/).
   - `access_l402_resource`: the optional self-test purchase.
   - No `sell_url` on this MCP? Use the [curl fallback](#fallback-without-sell_url),
     which needs a shell with `curl` and this skill's `scripts/claim.sh`.
+  - **On Hermes,** use the server bundled in the Lightning Enable plugin, at the
+    exact version pinned in its `mcp.json`; it has `sell_url`, so use that
+    rather than the fallback. Do not install, add, or upgrade a separate copy
+    of the server.
+- **Shell actions are separate from MCP tool approvals.** Approving the
+  Lightning Enable MCP tools does not approve running `scripts/claim.sh`. Before
+  any script command, tell the operator what it does and get their yes; the
+  host's own shell approval applies on top.
 - From the operator:
   - **Target URL:** `https`, on a public hostname that resolves, on the
     standard HTTPS port (no custom port), at most 500 characters, with no IP
@@ -154,13 +162,14 @@ which file holds it, and that it is the account's credential (the only one if
 
 - **`keyRotated: true`:** this claim had been redeemed before, so the server
   issued a new key and **every earlier key for this account stopped working**.
-  The new key is the only valid one. Replace any key stored earlier for this
-  claim. If the tool wrote the new key to `claim-<proxyId>.key` because
-  `config.json` already held a key, and that older key came from an earlier run
-  of this same claim, move the new key into `config.json`. Not sure whose key
-  `config.json` holds? Run `scripts/claim.sh status`: a 401
-  `authentication_required` means the key is dead, so replacing it loses
-  nothing.
+  The new key is the only valid one. Tell the operator that any key stored
+  earlier for this claim is dead and should be replaced. If the tool wrote the
+  new key to `claim-<proxyId>.key` because the server's config already held a
+  key, the operator decides whether to make the new key the one the MCP server
+  loads, and makes that change themselves; do not read or move key files
+  yourself. Not sure whether the key the server loaded still works? Call
+  `l402_producer(action="status")`: an "API key" or 401 error means it is dead,
+  so replacing it loses nothing.
 - **Each further redeem rotates the key again.** Once the key is stored, do not
   call `sell_url` with the same arguments again.
 - **`apiKey` is null or missing without `keyRotated`:** the claim was made with
@@ -199,20 +208,36 @@ one resource on the new account, see [`sell-this`](../sell-this/).
 
 ## Check status later
 
-With the key, `scripts/claim.sh status` (or `scripts/claim.sh status <key file>`)
-calls `GET https://api.lightningenable.com/api/producer/claim/status` with the
+`scripts/claim.sh status` calls
+`GET https://api.lightningenable.com/api/producer/claim/status` with the
 `X-API-Key` header. It answers `lane`, `status`, `proxyActive`, `proxyId`,
 `proxyUrl`, `manifestUrl`, `paidThrough`, `renew`, and `recovery`. Use it to
 answer "is my endpoint live?", or to recover the hand-off details after the
 claim's answer is gone.
+
+It takes the key only from `LIGHTNING_ENABLE_SHELL_API_KEY`, which the operator
+sets for the shell process themselves. That is a shell action, separate from
+MCP tool approvals, so get the operator's yes before running it. The variable
+carries the account's full merchant key: providing it this way keeps it out of
+chat and out of files you read, but it does not narrow what the key can do on
+the server. The script never reads a key from a config or key file; without the
+variable it stops before any request. Never read a key file to fill the
+variable, and never ask the operator to paste the key into chat. If it is not
+set, the dashboard's proxy list shows the same proxy URL and state.
+
+Earlier versions read `~/.lightning-enable/config.json` or a key file named on
+the command line. That is gone on purpose: the operator now provides the key
+explicitly, or the script does not run.
 
 - 401 `authentication_required`: the key is missing or no longer works.
 - 404 `no_claim`: this account has no proxy made by a claim.
 
 ## Fallback without `sell_url`
 
-For an MCP without `l402_producer(action="sell_url")`. You need a shell with
-`curl`. Run `scripts/claim.sh` from this skill's folder; it keeps every flag
+For an MCP without `l402_producer(action="sell_url")`, which means not on Hermes:
+the plugin's bundled server has `sell_url`. You need a shell with `curl`, and
+each script command is a shell action the operator approves separately from
+MCP tool calls. Run `scripts/claim.sh` from this skill's folder; it keeps every flag
 fixed, keeps state in `~/.lightning-enable/claim/` (mode 700, files 600), and
 reads secrets from files or stdin, never from the command line.
 
@@ -262,13 +287,12 @@ reads secrets from files or stdin, never from the command line.
      token (`claim.sh phase2` again) before `expiresAt`, if
      [Errors](#errors) lists the code as retryable after payment. Never edit
      `body.json` and never pay again.
-6. **Store the key:** if `~/.lightning-enable/config.json` has no
-   `lightningEnableApiKey` (or holds a key from an earlier run of this claim),
-   put the key there under that name and `chmod 600` the file. The MCP reads it
-   after a restart. Otherwise run `scripts/claim.sh store-key-file`, which
-   writes `~/.lightning-enable/claim-<proxyId>.key` with mode 600. Tell the
-   operator which file holds it. Each further phase 2 rotates the key again,
-   so once it is stored, do not redeem again.
+6. **Store the key:** run `scripts/claim.sh store-key-file`, which writes
+   `~/.lightning-enable/claim-<proxyId>.key` with mode 600 without printing
+   it. Tell the operator which file holds it. Do not edit the MCP server's
+   config yourself: if the operator wants the MCP to manage this account, they
+   configure the server with the key and restart it. Each further phase 2
+   rotates the key again, so once it is stored, do not redeem again.
 7. **Hand off** from `response.json` (`proxy.url`, `proxy.manifest`,
    `paidThrough`, `renew`, `listing`, `warnings`), then
    `scripts/claim.sh clean`.
@@ -315,7 +339,7 @@ briefly down), and `invalid_target_url` (DNS may have recovered). Wait
 | Code | Tell the operator | Then |
 |---|---|---|
 | `claim_body_mismatch` | The body changed after payment. | Restore the original body (`sell_url`: the original arguments) and resend with the same token. Never pay again for an edited body without a yes. |
-| `merchant_exists` | An account already uses that recovery email. | Ask the operator for that account's API key, then resend the same body and token with it in an `X-API-Key` header. That claim joins their account, so its plan cap or existing wallet can still refuse it (`plan_limit_reached`, `receive_lane_already_configured`): then stop as below. |
+| `merchant_exists` | An account already uses that recovery email. | The claim must be resent with that account's API key in an `X-API-Key` header. Never ask for the key in chat. With `sell_url`: the tool does not resend the claim with an account key; it reports `merchant_exists` with `paid: true` and says to contact support. Do not change the arguments or claim again; give the operator the `paymentHash` and point them at support@lightningenable.com. In the fallback: once the operator has set `LIGHTNING_ENABLE_SHELL_API_KEY` to that account's key for the shell themselves, and said yes, run `scripts/claim.sh phase2 --existing-account`; it sends the same body and token plus the key on stdin, and refuses before any request without the variable. That claim joins their account, so its plan cap or existing wallet can still refuse it (`plan_limit_reached`, `receive_lane_already_configured`): then stop as below. |
 | `invalid_l402_token`, `invalid_authorization` | The token is invalid, expired, or malformed. | A malformed `auth.header` can be saved again from the payment result. Otherwise stop as below. |
 | anything else | The claim could not be completed. | Stop as below. |
 

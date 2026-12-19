@@ -34,7 +34,9 @@ ARGS_BY_ACTION = ARGS_BY_TOOL["l402_producer"]
 
 # Actions producer-setup does not drive: `sell_url` is the one-call claim, owned by
 # the sell-with-lightning-address skill.
-NOT_PRODUCER_SETUP = {"sell_url"}
+# Actions owned by other skills: sell_url (sell-with-lightning-address) and the
+# ownership-verification token (verify-producer).
+NOT_PRODUCER_SETUP = {"sell_url", "verification_token"}
 
 # Names that read plausibly but are not on the tool: the REST layer's own field
 # names, and the status/challenge_status collision.

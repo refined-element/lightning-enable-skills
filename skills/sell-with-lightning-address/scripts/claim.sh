@@ -12,16 +12,24 @@
 #                               from stdin into auth.header (0600)
 #   claim.sh phase2             POST the same body.json with auth.header; 200 into
 #                               response.json (0600); prints it with apiKey redacted
+#   claim.sh phase2 --existing-account
+#                               the same, also sending X-API-Key from
+#                               LIGHTNING_ENABLE_SHELL_API_KEY (after merchant_exists)
 #   claim.sh store-key-file     write response.json's apiKey to
 #                               ~/.lightning-enable/claim-<proxyId>.key (0600), replacing it
-#   claim.sh status [KEYFILE]   GET /api/producer/claim/status with the key from KEYFILE,
-#                               or from lightningEnableApiKey in ~/.lightning-enable/config.json
+#   claim.sh status             GET /api/producer/claim/status with the key in
+#                               LIGHTNING_ENABLE_SHELL_API_KEY (see below)
 #   claim.sh clean              delete body.json, challenge.json, auth.header, response.json
 #
 # Environment: LE_API_BASE (default https://api.lightningenable.com),
-#              LE_CLAIM_DIR (default ~/.lightning-enable/claim).
-# Secrets (the macaroon and preimage, the API key) never go on a command line: headers
-# are read from files or stdin with curl -H @file / -H @-.
+#              LE_CLAIM_DIR (default ~/.lightning-enable/claim),
+#              LIGHTNING_ENABLE_SHELL_API_KEY (status and phase2 --existing-account only).
+# The key those two send comes only from LIGHTNING_ENABLE_SHELL_API_KEY, set by the operator
+# for this shell process; it is never read from a config or key file, and without the
+# variable they stop before any request. (store-key-file only saves the key the claim just
+# returned in response.json.) Secrets (the macaroon and preimage, the
+# API key) never go on a command line: headers are read from files or stdin with
+# curl -H @file / -H @-.
 set -euo pipefail
 umask 077
 
@@ -36,6 +44,18 @@ redact_key() { sed -E 's/"apiKey"[[:space:]]*:[[:space:]]*"[^"]*"/"apiKey":"<sto
 
 json_string() { # json_string FIELD FILE: first "FIELD":"value" in FILE
   sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"([^\"]*)\".*/\1/p" "$2" | head -n 1
+}
+
+# shell_key: the merchant key the operator provided to this shell process, or a refusal.
+# It is never looked up in a file. Passing it this way does not narrow what the key can
+# do on the server: it is the account's full merchant key.
+shell_key() {
+  local key="${LIGHTNING_ENABLE_SHELL_API_KEY:-}"
+  [ -n "$key" ] || die "LIGHTNING_ENABLE_SHELL_API_KEY is not set. This script does not read key files. The operator sets it for this shell (never pasted into chat), or use the MCP or the dashboard instead."
+  case "$key" in
+    *[![:graph:]]*) die "LIGHTNING_ENABLE_SHELL_API_KEY contains spaces, line breaks, or control characters; refusing to send it" ;;
+  esac
+  printf '%s' "$key"
 }
 
 mkdir -p "$DIR"
@@ -73,13 +93,30 @@ case "$cmd" in
     ;;
 
   phase2)
+    [ $# -le 2 ] || die "usage: claim.sh phase2 [--existing-account]"
+    case "${2:-}" in
+      ''|--existing-account) ;;
+      *) die "unknown option '${2}'" ;;
+    esac
     [ -f "$DIR/body.json" ] || die "no $DIR/body.json; phase 2 needs the same body file phase 1 sent"
     [ -f "$DIR/auth.header" ] || die "no $DIR/auth.header; pay the 402, then run save-auth"
-    code=$(curl -sS -X POST "$URL" \
-      -H "Content-Type: application/json" \
-      -H @"$DIR/auth.header" \
-      --data-binary @"$DIR/body.json" \
-      -o "$DIR/response.json" -w "%{http_code}") || code="000"
+    if [ "${2:-}" = "--existing-account" ]; then
+      # merchant_exists: resend the same paid claim with that account's key, which
+      # the operator provided in LIGHTNING_ENABLE_SHELL_API_KEY. The key goes on stdin.
+      key=$(shell_key) || exit 1
+      code=$(printf 'X-API-Key: %s\n' "$key" | curl -sS -X POST "$URL" \
+        -H "Content-Type: application/json" \
+        -H @"$DIR/auth.header" \
+        -H @- \
+        --data-binary @"$DIR/body.json" \
+        -o "$DIR/response.json" -w "%{http_code}") || code="000"
+    else
+      code=$(curl -sS -X POST "$URL" \
+        -H "Content-Type: application/json" \
+        -H @"$DIR/auth.header" \
+        --data-binary @"$DIR/body.json" \
+        -o "$DIR/response.json" -w "%{http_code}") || code="000"
+    fi
     chmod 600 "$DIR/response.json" 2>/dev/null || true
     echo "HTTP $code"
     [ -f "$DIR/response.json" ] && { redact_key < "$DIR/response.json"; echo; }
@@ -99,13 +136,8 @@ case "$cmd" in
     ;;
 
   status)
-    if [ -n "${2:-}" ]; then
-      key=$(head -n 1 "$2" | tr -d '\r\n')
-    else
-      [ -f "$CONFIG_DIR/config.json" ] || die "no $CONFIG_DIR/config.json; pass the key file"
-      key=$(json_string lightningEnableApiKey "$CONFIG_DIR/config.json")
-    fi
-    [ -n "$key" ] || die "no API key found"
+    [ $# -eq 1 ] || die "status takes no arguments: key files are not read. The operator sets LIGHTNING_ENABLE_SHELL_API_KEY for this shell instead."
+    key=$(shell_key) || exit 1
     code=$(printf 'X-API-Key: %s\n' "$key" | curl -sS "$URL/status" -H @- \
       -o "$DIR/status.json" -w "%{http_code}")
     echo "HTTP $code"
@@ -119,7 +151,7 @@ case "$cmd" in
     ;;
 
   *)
-    sed -n '2,24p' "$0" >&2
+    sed -n '2,32p' "$0" >&2
     exit 2
     ;;
 esac

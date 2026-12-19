@@ -173,14 +173,23 @@ arguments, and environment variables as above. Lightning Enable does not
 document each host's config file, so take the location from the host's own MCP
 documentation.
 
-**Hermes.** Follow
-[Run L402 anywhere: Hermes + NWC](https://docs.lightningenable.com/products/agentic-commerce/hermes-nwc-setup).
-The short version, with the wallet already in `~/.lightning-enable/config.json`:
+**Hermes.** Use the Lightning Enable Hermes plugin. It bundles the server at
+the exact version pinned in the plugin's `mcp.json` (run through `uvx`), and
+Hermes treats that server as untrusted, so it asks the human to approve its
+tool calls (once, for the session, or always, per tool):
 
 ```bash
-hermes mcp add lightning-enable --command lightning-enable-mcp
-hermes mcp test lightning-enable
+hermes plugins install lightning-enable
+hermes plugins enable lightning-enable
 ```
+
+On Hermes, do not install, add, or upgrade a separate copy of the server
+(no second MCP registration, `pip`, .NET tool, Docker, or `uvx --refresh` for it): a
+second server bypasses the reviewed pin and the plugin's approval setting.
+Step 2 and the upgrade commands below are for the other hosts; on Hermes the
+plugin needs only [`uv`](https://docs.astral.sh/uv/) on the `PATH`. For the
+wallet and the phone setup, see
+[Run L402 anywhere: Hermes + NWC](https://docs.lightningenable.com/products/agentic-commerce/hermes-nwc-setup).
 
 **Docker.** Use `"command": "docker"` with
 `"args": ["run", "--rm", "-i", "refinedelement/lightning-enable-mcp:latest"]`.
@@ -223,8 +232,13 @@ docker pull refinedelement/lightning-enable-mcp:latest
 For `uvx`, add `--refresh` before `lightning-enable-mcp` in the host config's
 `args`, restart the host once, then take it out again.
 
+**Hermes:** none of the above. A new server version arrives only through a
+reviewed pin bump in the plugin, applied with
+`hermes plugins update lightning-enable`.
+
 At startup the server checks for a later release and prints the upgrade command
-to its console (stderr) when one exists.
+to its console (stderr) when one exists. On Hermes, ignore it and wait for the
+plugin update.
 
 ### 3. Register, restart, verify
 
@@ -239,7 +253,8 @@ After the restart, confirm the server is connected:
 - **Claude Code:** `/mcp` lists `lightning-enable` as connected.
 - **Cursor:** **Cursor Settings → Tools & MCP** shows `lightning-enable` with a
   green status.
-- **Hermes:** `hermes mcp test lightning-enable` reports the tools discovered.
+- **Hermes:** the plugin is enabled and its Lightning Enable tools appear in
+  your tool list.
 
 Then check that `setup_wallet`, `get_balance`, `budget`, and `test_l402_payment`
 are among your tools. Never state how many tools the server has.
@@ -410,7 +425,8 @@ Tell the human, in this order:
   shows the persistent payment log at `~/.lightning-enable/receipts.jsonl`, and
   `receipts(source="session")` shows this session's payments.
 - **How to update the server:** the upgrade command for the install path used
-  in step 2.
+  in step 2; on Hermes, only `hermes plugins update lightning-enable` after a
+  reviewed pin bump.
 - **What to do next:**
   - [`pay-l402-anywhere`](../pay-l402-anywhere/) to pay an L402 URL.
   - [`discover-paid-apis`](../discover-paid-apis/) to find a paid API and try it.

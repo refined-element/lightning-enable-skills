@@ -34,10 +34,13 @@ Enable account is involved: paying L402 APIs needs only a wallet.
    and per session, and permission to install and spend about 1 sat.
 2. **Detect the host** and pick the registration path: `claude mcp add`, a
    `claude_desktop_config.json` entry or the MCPB bundle, `.cursor/mcp.json`,
-   the host's MCP config for Codex CLI, or `hermes mcp add`.
+   the host's MCP config for Codex CLI, or, on Hermes, the Lightning Enable
+   plugin, which bundles the server at a pinned version.
 3. **Install** with `dotnet tool install -g LightningEnable.Mcp`,
    `pip install lightning-enable-mcp`, `uvx lightning-enable-mcp`, or the
-   Docker image.
+   Docker image. On Hermes, nothing to install beyond the plugin and
+   [`uv`](https://docs.astral.sh/uv/): no separate copy of the server, and no
+   upgrades outside the plugin's pin.
 4. **Register, restart, verify** that the tools appear (`/mcp` in Claude Code).
 5. **Connect the wallet** with `setup_wallet`: report first, then connect an NWC
    string, or have you set a Strike or LND credential in the environment.
