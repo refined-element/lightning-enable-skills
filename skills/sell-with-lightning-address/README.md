@@ -38,9 +38,11 @@ custody and settlement.
 3. Calls `l402_producer(action="sell_url", ...)`, which sends the claim, pays
    the 402 from the agent's wallet within its ceiling, and sends the same claim
    again with the payment token.
-4. Stores the new API key in a local file (mode 600) and tells you which one.
-   If a retry makes the server issue a fresh key, the agent replaces the old
-   one, which stops working.
+4. The MCP stores the new API key in a local file (mode 600), and the agent
+   tells you which one. If a retry makes the server issue a fresh key, the
+   agent tells you the old one stopped working; you decide which key the MCP
+   loads. The skill's shell script never reads a key file: `claim.sh status`
+   uses only `LIGHTNING_ENABLE_SHELL_API_KEY`, which you set for the shell.
 5. Gives you the proxy URL and the manifest URL, and offers one self-test
    purchase.
 

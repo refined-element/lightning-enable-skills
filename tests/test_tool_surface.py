@@ -120,6 +120,9 @@ ACTION_TOOLS = {
             "list_challenges",
             # MCP feat/sell-url (lightning-enable-mcp PR #130); shared/l402-producer-sell-url.json.
             "sell_url",
+            # Ownership verification, in the pinned lightning-enable-mcp 2.6.0
+            # (tools/consolidated.py ACTION_TOOLS; server.py verification_token).
+            "verification_token",
         },
     ),
     "agent_services": (

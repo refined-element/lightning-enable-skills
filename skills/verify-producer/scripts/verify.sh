@@ -26,13 +26,16 @@
 #   verify.sh list PROXY_ID                   PUT /api/proxy/PROXY_ID/manifest/settings with
 #                                             manifestEnabled and manifestPubliclyListed true
 #
-# The API key comes from the file named by LE_KEY_FILE (first line), or from lightningEnableApiKey in
-# ~/.lightning-enable/config.json. It goes to curl on stdin (-H @-), never on the command line.
+# The API key (state, token, verify, poll, list) comes only from LIGHTNING_ENABLE_SHELL_API_KEY, set
+# by the operator for this shell process. The script never reads a key from a config or key file
+# (LE_KEY_FILE is refused, not read); without the variable it stops before any request. The key
+# goes to curl on stdin (-H @-), never on the command line. write-well-known and --from-claim
+# make no request and need no key.
 #
 # Environment: LE_API_BASE (default https://api.lightningenable.com),
 #              LE_CONFIG_DIR (default ~/.lightning-enable; token files live here),
 #              LE_CLAIM_DIR (default LE_CONFIG_DIR/claim, the claim fallback's state),
-#              LE_KEY_FILE, LE_POLL_INTERVAL (default 60), LE_MAX_WAIT (default 120).
+#              LIGHTNING_ENABLE_SHELL_API_KEY, LE_POLL_INTERVAL (default 60), LE_MAX_WAIT (default 120).
 set -euo pipefail
 umask 077
 
@@ -93,16 +96,16 @@ read_token() { # read_token PROXY_ID
   head -n 1 "$file" | tr -d '\r\n'
 }
 
+# load_key: the merchant key the operator provided to this shell process, or a refusal.
+# It is never looked up in a file. Passing it this way does not narrow what the key can
+# do on the server: it is the account's full merchant key.
 load_key() {
-  local key
-  if [ -n "${LE_KEY_FILE:-}" ]; then
-    [ -f "$LE_KEY_FILE" ] || die "LE_KEY_FILE names a file that does not exist"
-    key=$(head -n 1 "$LE_KEY_FILE" | tr -d '\r\n')
-  else
-    [ -f "$CONFIG_DIR/config.json" ] || die "no API key: set LE_KEY_FILE to the key file, or store lightningEnableApiKey in $CONFIG_DIR/config.json"
-    key=$(first_string lightningEnableApiKey "$CONFIG_DIR/config.json")
-  fi
-  [ -n "$key" ] || die "no API key found"
+  local key="${LIGHTNING_ENABLE_SHELL_API_KEY:-}"
+  [ -z "${LE_KEY_FILE:-}" ] || die "LE_KEY_FILE is no longer read: this script does not read key files. Unset it; the operator sets LIGHTNING_ENABLE_SHELL_API_KEY for this shell instead."
+  [ -n "$key" ] || die "LIGHTNING_ENABLE_SHELL_API_KEY is not set. This script does not read key files. The operator sets it for this shell (never pasted into chat), or use the MCP or the dashboard instead."
+  case "$key" in
+    *[![:graph:]]*) die "LIGHTNING_ENABLE_SHELL_API_KEY contains spaces, line breaks, or control characters; refusing to send it" ;;
+  esac
   printf '%s' "$key"
 }
 
@@ -305,7 +308,7 @@ case "$cmd" in
     ;;
 
   *)
-    sed -n '2,35p' "$0" >&2
+    sed -n '2,38p' "$0" >&2
     exit 2
     ;;
 esac

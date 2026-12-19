@@ -283,7 +283,7 @@ def test_key_rotation_is_handled_in_the_main_path():
     store = flat(section("### 4. Store the API key"))
     assert "**`keyRotated: true`:**" in store
     assert "every earlier key for this account stopped working" in store
-    assert "Replace any key stored earlier for this claim." in store
+    assert "any key stored earlier for this claim is dead and should be replaced" in store
     assert "Each further redeem rotates the key again." in store
 
 
@@ -302,10 +302,13 @@ def test_skill_never_says_the_key_is_shown_only_once():
         assert stale not in text, stale
 
 
-def test_do_not_overwrite_has_the_same_claim_exception():
+def test_the_operator_decides_which_key_the_mcp_loads():
+    # The agent used to move a rotated key into config.json itself. Skills no
+    # longer read or write the MCP's credential config: the operator does.
     text = flat(read(SKILL))
-    assert "that older key came from an earlier run of this same claim" in text
-    assert "holds a key from an earlier run of this claim" in text
+    assert "the operator decides whether to make the new key the one the MCP server loads" in text
+    assert "do not read or move key files yourself" in text
+    assert "Do not edit the MCP server's config yourself" in text
 
 
 def test_authenticated_claim_has_no_key_to_store():

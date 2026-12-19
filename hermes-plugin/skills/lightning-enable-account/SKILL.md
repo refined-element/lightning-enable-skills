@@ -44,13 +44,15 @@ support@lightningenable.com.
 - **[Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)**
   (Model Context Protocol server) **2.1.0 or later** for renewal. Earlier
   versions do not have `renew_lightning_enable_subscription`.
-- **The merchant API key**, loaded by the MCP. It reads
-  `LIGHTNING_ENABLE_API_KEY` from the environment first and falls back to
-  `lightningEnableApiKey` in `~/.lightning-enable/config.json`. The environment
-  variable wins: if both are set, the file is ignored. The key-gated tools load
-  the key at startup, so a key that `create_lightning_enable_account` wrote to
-  the file needs an MCP restart. **Never print the key.** Report it as `<set>`
-  or `<not set>`.
+- **The merchant API key**, loaded by the MCP server itself from its own
+  configuration (the operator sets that up; see the server's documentation).
+  The key-gated tools load the key at startup, so a key created during this
+  session needs an MCP restart. You never read, copy, or move the key: the
+  MCP tools use it for you. **Never print the key.** Report it as `<set>` or
+  `<not set>`.
+- **On Hermes,** use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`. Do not install, add, or upgrade a
+  separate copy of the server.
 - **For a renewal, a funded wallet that returns Lightning preimages:** an NWC
   (Nostr Wallet Connect) wallet such as CoinOS, Alby Hub, or CLINK; an LND
   (Lightning Network Daemon) node; or Strike. OpenNode and Primal's NWC do not
@@ -87,33 +89,58 @@ routes. Both take the key in the `X-API-Key` header:
   `channel`). This route is subject to enforcement, so a lapsed account gets a
   `403` here.
 
-If the host has a shell, read them without echoing the key. The key goes into a
-shell variable and from there into the header, which `curl` reads from stdin
-(`-H @-`), so it never reaches the output or the process list:
+There are two ways to read them. Pick the first that fits.
+
+**1. The dashboard (no key handling at all).** The human opens the dashboard's
+[Settings page](https://api.lightningenable.com/dashboard/settings): plan,
+payment method, paid-through date, and, when the account can renew in sats, a
+**Renew with Lightning** panel that states the price and period. The human
+reads you the price and the period. Use this whenever the shell path below is
+not already set up.
+
+**2. A shell read, only if the operator provided the key to the shell.** This is
+a shell action, separate from MCP tool approvals: approving the Lightning
+Enable MCP tools does not approve running a shell command, so tell the human
+what the command does and get their yes before you run it. The command uses
+only `LIGHTNING_ENABLE_SHELL_API_KEY`, a variable the operator sets for the
+shell process themselves. That variable carries the account's full merchant
+key: passing it this way keeps it out of files you read and out of the chat,
+but it does not narrow what the key can do on the server. Never read the key
+out of a config or key file to fill the variable, and never ask the human to
+paste the key into chat. If the variable is not set, do not go looking for
+the key: use the dashboard instead.
 
 ```bash
-LE_KEY="${LIGHTNING_ENABLE_API_KEY:-$(python3 -c 'import json, os; print(json.load(open(os.path.expanduser("~/.lightning-enable/config.json")))["lightningEnableApiKey"])')}"
-printf 'X-API-Key: %s\n' "$LE_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription/renew
-printf 'X-API-Key: %s\n' "$LE_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription
+case "${LIGHTNING_ENABLE_SHELL_API_KEY:-}" in
+  ''|*[![:graph:]]*) echo "LIGHTNING_ENABLE_SHELL_API_KEY is not set (or malformed); use the dashboard" >&2 ;;
+  *)
+    printf 'X-API-Key: %s\n' "$LIGHTNING_ENABLE_SHELL_API_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription/renew
+    printf 'X-API-Key: %s\n' "$LIGHTNING_ENABLE_SHELL_API_KEY" | curl -s -H @- https://api.lightningenable.com/api/merchant/subscription
+    ;;
+esac
 ```
 
 PowerShell:
 
 ```powershell
-$k = $env:LIGHTNING_ENABLE_API_KEY
-if (-not $k) { $k = (Get-Content -Raw "$HOME/.lightning-enable/config.json" | ConvertFrom-Json).lightningEnableApiKey }
-Invoke-RestMethod https://api.lightningenable.com/api/merchant/subscription/renew -Headers @{ 'X-API-Key' = $k }
+if ($env:LIGHTNING_ENABLE_SHELL_API_KEY -notmatch '\A\S+\z') {
+  Write-Error 'LIGHTNING_ENABLE_SHELL_API_KEY is not set (or malformed); use the dashboard'
+} else {
+  Invoke-RestMethod https://api.lightningenable.com/api/merchant/subscription/renew -Headers @{ 'X-API-Key' = $env:LIGHTNING_ENABLE_SHELL_API_KEY }
+  Invoke-RestMethod https://api.lightningenable.com/api/merchant/subscription -Headers @{ 'X-API-Key' = $env:LIGHTNING_ENABLE_SHELL_API_KEY }
+}
 ```
 
-Never run `echo $LE_KEY`, never paste the key into a command line you show the
-human, and never add `-v` to `curl` or `-Verbose` to `Invoke-RestMethod`
-(verbose output can print the request headers). If the MCP points at another deployment through
-`LIGHTNING_ENABLE_API_URL`, use that base URL instead.
+`curl` reads the header from stdin (`-H @-`), so the key never reaches the
+output or the process list. Never echo the variable, never paste the key into
+a command line you show the human, and never add `-v` to `curl` or `-Verbose`
+to `Invoke-RestMethod` (verbose output can print the request headers). If the
+MCP points at another deployment through `LIGHTNING_ENABLE_API_URL`, use that
+base URL instead.
 
-If the host has no shell, the human can read the same facts on the dashboard's
-[Settings page](https://api.lightningenable.com/dashboard/settings): plan,
-payment method, paid-through date, and, when the account can renew in sats, a
-**Renew with Lightning** panel that states the price and period.
+Earlier versions of this skill fell back to reading the key from
+`~/.lightning-enable/config.json`. That fallback is gone on purpose: a shell
+read now needs the operator to provide the key explicitly, or it does not run.
 
 ## Flow
 
@@ -135,9 +162,10 @@ l402_producer(action="status")
   subscription enforcement. This is the lapse case. Go to
   [Reading a 403](#reading-a-403) and use the quote, which still answers.
 
-Then read the quote (and, if it answers, `GET /api/merchant/subscription`) as
-shown above. The quote is the truth for the price, the period, eligibility, and
-the paid-through date.
+Then read the quote (and, if it answers, `GET /api/merchant/subscription`) by
+one of the two ways shown above: the dashboard, or the shell read if the
+operator set it up. The quote is the truth for the price, the period,
+eligibility, and the paid-through date.
 
 ### 2. Explain the state in plain words
 
@@ -169,7 +197,10 @@ in sats if you want."
 ### 3. Renew in sats (only with the human's yes)
 
 1. **Quote.** Read `priceSats`, `periodDays`, and `periodEndIfPaid` from
-   `GET /api/merchant/subscription/renew`. The server sets the price; do not
+   `GET /api/merchant/subscription/renew` (the shell read), or have the human
+   read the price and period from the dashboard's **Renew with Lightning**
+   panel, plus the paid-through date from the Settings page (the date after
+   payment then follows from the period math below). The server sets the price; do not
    quote one from memory or from this file. If the human asks what the plans
    cost, point them at [lightningenable.com](https://www.lightningenable.com).
 2. **Check the wallet and the leash.**
@@ -181,8 +212,8 @@ in sats if you want."
 
    Stop if the balance is below `priceSats`. Note whether `priceSats` falls
    above the auto-approve tier; if it does, a confirmation code is coming.
-3. **Confirm the account.** The tool renews the account behind the configured
-   key, and the environment variable beats the config file. Name the account
+3. **Confirm the account.** The tool renews the account behind the key the MCP
+   server loaded, which can differ from the one in the shell variable. Name the account
    from `status` (`merchant.name`, `merchant.merchantId`) so the human knows
    which account they are paying for.
 4. **Ask, and wait.** "Renewing Agentic Commerce costs `<priceSats>` sats for
@@ -253,14 +284,18 @@ what the server answered.
 
 ### 4. Verify
 
-- `GET /api/merchant/subscription`: `paymentMethod` is `l402`,
-  `currentPeriodEnd` matches the tool result, and `payments[0].paymentHash`
-  matches the tool's `paymentHash`. A renewal made through MCP 2.1.0 shows
-  `channel: "mcp-dotnet"` or `"mcp-python"`.
+The two MCP checks need no shell and no key handling; the API read is an
+extra cross-check when the operator set up the shell read (or the human reads
+the dashboard Settings page).
+
 - `receipts(source="durable")`: the wallet-side record. A renewal is an entry
   with `kind: "l402"` and `context: "l402_subscription_renewal"`.
 - `l402_producer(action="status")`: `planTier: individual`, and the call
   succeeds again if the account had lapsed.
+- `GET /api/merchant/subscription`: `paymentMethod` is `l402`,
+  `currentPeriodEnd` matches the tool result, and `payments[0].paymentHash`
+  matches the tool's `paymentHash`. A renewal made through MCP 2.1.0 shows
+  `channel: "mcp-dotnet"` or `"mcp-python"`.
 
 ### 5. Hand off
 
@@ -346,7 +381,7 @@ was charged; `true` means sats left the wallet, so never re-run the tool.
 | "Invoice amount ... exceeds maximum" | The price is above `max_sats` | Re-read the quote and ask the human again. Nothing was paid. |
 | "denied by budget policy" | The budget caps do not allow `max_sats` | Show `budget(action="status")`. Only the operator can raise the caps: runtime caps set with `budget(action="tighten")` reset when the MCP restarts; the config-file limits are the operator's. |
 | "No wallet configured" | The MCP has no wallet | Connect one with [`agent-wallet-setup`](../agent-wallet-setup/). |
-| The API key was rejected (`statusCode: 401`, unpaid) | Wrong or revoked key, or the environment variable points at another account | Check which key is loaded; never print it. |
+| The API key was rejected (`statusCode: 401`, unpaid) | Wrong or revoked key, or the MCP server's configured key belongs to another account | The operator checks the server's key configuration; never print it, and never read it out of a file yourself. |
 | The wallet paid but no preimage came back | OpenNode or Primal NWC | Use a wallet that returns preimages; send the payment hash to support for the payment already made. |
 
 Full error bodies: [error reference](https://docs.lightningenable.com/api-reference/errors#lightning-renewal-errors).

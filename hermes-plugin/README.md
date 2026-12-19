@@ -70,18 +70,44 @@ Use a wallet that holds only what you are willing to let an agent spend.
 - **Stored data:** the server reads and writes `~/.lightning-enable/`: its
   budget and wallet configuration (`config.json`, which holds a wallet
   connection created through the approval flow) and a payment receipt log
-  (`receipts.jsonl`). Two skills (`sell-with-lightning-address`,
-  `verify-producer`) can store a Lightning Enable API key there with `0600`
-  permissions.
+  (`receipts.jsonl`). The server's seller claim can store a new Lightning
+  Enable API key there with `0600` permissions. Two skills' scripts write
+  there too, also `0600`: `sell-with-lightning-address`'s fallback can store
+  the key a claim returns (`claim/response.json`, `claim-<proxyId>.key`), and
+  `verify-producer` stores ownership-verification tokens.
 - **Shell commands:** some skills run their bundled scripts (Python standard
   library or `bash` with `curl`) when you ask for that workflow: an L402
-  compatibility report, a sats receipt, a seller claim, or producer verification.
+  compatibility report, a sats receipt, a seller claim status check, or
+  producer verification. Shell commands are separate from MCP tool approvals:
+  the `untrusted` setting above covers the server's tool calls only, and a
+  script runs as a shell action under Hermes's own terminal approval rules,
+  which may or may not prompt for a given command. The three skills whose
+  scripts or shell commands use your Lightning Enable key (`lightning-enable-account`,
+  `sell-with-lightning-address`, `verify-producer`) say what a command does and
+  ask for your yes before running one.
+- **Merchant key in shell commands:** the skills' scripts and commands never
+  read a key from `~/.lightning-enable/config.json` or any key file. The few
+  shell calls that need your Lightning Enable API key (account quote and
+  subscription record, claim status, producer verification and listing) use
+  only `LIGHTNING_ENABLE_SHELL_API_KEY`, a variable you set for the agent's
+  shell yourself, and stop before any request without it. Never paste the key
+  into chat. That variable carries your full merchant key: providing it this
+  way keeps it out of chat and out of files the agent reads, but it does not
+  narrow what the key can do. Whether a variable you set reaches the agent's
+  shell depends on how your Hermes terminal is set up (a container or remote
+  backend may not inherit it); if it does not, those shell calls refuse. The
+  dashboard covers the account and claim-status reads with no key handling, and
+  the bundled server's `l402_producer` covers producer ownership verification
+  (`verification_token`, `verify` with a `proxy_id`) and listing (`publish`)
+  with the key the server loaded.
 - **Payments:** tools in this server can pay Lightning invoices and L402
   challenges from the wallet you connect. That is the point of the package;
   the safeguards above keep a person in the loop.
 - **No telemetry** and no background reporting beyond the calls above.
 - **No self-updates.** New versions arrive only through a reviewed pin bump in
-  the Hermes plugin catalog and `hermes plugins update lightning-enable`.
+  the Hermes plugin catalog and `hermes plugins update lightning-enable`. Use
+  the bundled server only: the skills tell Hermes users not to install, add, or
+  upgrade a separate copy, and to ignore the server's own upgrade notice.
 
 ## Skills included
 

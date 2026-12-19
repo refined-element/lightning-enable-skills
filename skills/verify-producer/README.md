@@ -20,6 +20,14 @@ custody and settlement.
   mode 600.
 - Your Lightning Enable API key and the proxy's ID. A proxy made with
   [`sell-with-lightning-address`](../sell-with-lightning-address/) has both.
+  `verify.sh` takes the key only from `LIGHTNING_ENABLE_SHELL_API_KEY`, which
+  you set for the agent's shell yourself; it no longer reads
+  `~/.lightning-enable/config.json` or a key file (`LE_KEY_FILE`), and it stops
+  before any request without the variable. The variable holds your full
+  merchant key: this keeps it out of chat and out of files the agent reads, but
+  does not limit what the key can do. Each script run is a shell action,
+  separate from the MCP tool calls: the skill asks for your yes first, and your
+  host's own shell rules apply on top.
 - One of these: deploy access to the API's web server, its DNS records, or its
   response headers.
 

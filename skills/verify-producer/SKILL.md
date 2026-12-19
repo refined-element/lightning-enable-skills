@@ -42,11 +42,20 @@ The proxy comes first: [`sell-with-lightning-address`](../sell-with-lightning-ad
 - **A shell with `curl`** and this skill's `scripts/verify.sh`. Every
   subcommand takes plain words (a proxy ID, a path, a number), keeps the API key
   off the command line, and stores the token in a file with mode 600.
-- **The merchant API key.** `verify.sh` reads `lightningEnableApiKey` from
-  `~/.lightning-enable/config.json`, or the first line of the file named by
-  `LE_KEY_FILE`. A claim that found `config.json` already holding a key stored
-  its own in `~/.lightning-enable/claim-<proxyId>.key`; then run
-  `LE_KEY_FILE=~/.lightning-enable/claim-<proxyId>.key scripts/verify.sh ...`.
+- **The merchant API key, provided by the operator to the shell.** `verify.sh`
+  takes it only from `LIGHTNING_ENABLE_SHELL_API_KEY`, which the operator sets
+  for the shell process themselves (for the account that owns the proxy). It
+  never reads a key from `~/.lightning-enable/config.json`, a
+  `claim-<proxyId>.key` file, or `LE_KEY_FILE` (which it now refuses), and
+  without the variable it stops before any request. Never read a key file to
+  fill the variable, and never ask the operator to paste the key into chat. The
+  variable carries the account's full merchant key: providing it this way
+  keeps it out of chat and out of files you read, but it does not narrow what
+  the key can do on the server.
+- **The operator's yes for each script run.** Running `verify.sh` is a shell
+  action, separate from MCP tool approvals: approving the Lightning Enable MCP
+  tools does not approve it. Say what the command does before running it; the
+  host's own shell approval applies on top.
 - **The proxy ID**, for example `forecast-api-a1b2`: `proxyId` in the claim
   result, `scripts/claim.sh status` from the sibling skill, the dashboard's
   proxy list, or `GET /api/proxy`.
@@ -54,7 +63,22 @@ The proxy comes first: [`sell-with-lightning-address`](../sell-with-lightning-ad
   target host's web root, the DNS zone for the target's hostname, or the API's
   response headers.
 - Optionally, the [Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp):
-  `l402_producer` with `action="publish"` turns on the listing in step 6.
+  `l402_producer` with `action="publish"` turns on the listing in step 6. On
+  Hermes, use the server bundled in the Lightning Enable plugin, at the exact
+  version pinned in its `mcp.json`; do not install, add, or upgrade a separate
+  copy.
+- **The MCP route, which needs no key in the shell.** The bundled server also
+  runs steps 2 and 4 with the key it loaded:
+  `l402_producer(action="verification_token", proxy_id="<proxyId>")` issues
+  the token and returns it once with the publishing instructions (it stores it
+  in `verification-<proxyId>.json` beside the server's config, a different
+  file from `verify.sh`'s; pass `reissue=true` only with the operator's yes,
+  for a proxy verified by a live check), and
+  `l402_producer(action="verify", proxy_id="<proxyId>")` runs the check,
+  waits out a pending check a bounded number of times, and returns the state.
+  Prefer these when the server has them; publish the token as in step 3. The
+  `verify.sh` commands below are for hosts without them, or for an account
+  other than the one the server loaded.
 
 All three endpoints take the key as `X-API-Key` and live on
 `https://api.lightningenable.com`:
@@ -212,10 +236,12 @@ l402_producer(action="publish", proxy_id="<proxyId>")
 ```
 
 This calls `PUT /api/proxy/{proxyId}/manifest/settings` with
-`manifestEnabled` and `manifestPubliclyListed` set to `true`. The MCP uses the
-key in `~/.lightning-enable/config.json`; if the claim's key is in a
-`claim-<proxyId>.key` file instead, or there is no MCP, run
-`scripts/verify.sh list <proxyId>` with `LE_KEY_FILE` set. See
+`manifestEnabled` and `manifestPubliclyListed` set to `true`, using the key the
+MCP server loaded. Prefer it. If that key belongs to another account (the
+claim's key sits in a `claim-<proxyId>.key` file), or there is no MCP, either
+the operator configures the server with the right key and restarts it, or,
+with the operator's yes, run `scripts/verify.sh list <proxyId>` with
+`LIGHTNING_ENABLE_SHELL_API_KEY` set by the operator. See
 [After the token](#after-the-token) for the listing errors.
 
 Then tell the operator how it stays listed:
@@ -260,7 +286,8 @@ retry costs only rate limit.
 
 | Error | Tell the operator | Then |
 |---|---|---|
-| 401 `Merchant authentication required`, or the key is refused | The API key is missing, wrong, or no longer works (a replayed claim rotates the key). | Point `LE_KEY_FILE` at the current key, or store it in `config.json`. No blind retry. |
+| 401 `Merchant authentication required`, or the key is refused | The API key is missing, wrong, or no longer works (a replayed claim rotates the key). | The operator sets `LIGHTNING_ENABLE_SHELL_API_KEY` to the current key for this shell; never read it from a file yourself. No blind retry. |
+| `LIGHTNING_ENABLE_SHELL_API_KEY is not set` or `LE_KEY_FILE is no longer read` (`verify.sh`) | The script takes the key only from the variable the operator sets for this shell; it reads no key file. Nothing was sent. | Ask the operator to set the variable in the shell themselves (not in chat), or use the MCP path. Do not search for the key. |
 | 404 `Proxy not found` | No proxy with that ID on this account. Another account's proxy answers the same. | Check the proxy ID. No retry. |
 | 429 | Too many requests: the `POST` calls allow 10 per minute per key. | Wait `Retry-After`, then once more. |
 | `exists: you already hold a token` (`verify.sh`) | A token for this proxy is already saved locally. | Publish that one. Only with a yes, `--reissue`. |
