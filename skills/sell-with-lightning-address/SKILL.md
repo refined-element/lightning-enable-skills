@@ -293,9 +293,10 @@ reads secrets from files or stdin, never from the command line.
    config yourself: if the operator wants the MCP to manage this account, they
    configure the server with the key and restart it. Each further phase 2
    rotates the key again, so once it is stored, do not redeem again.
-7. **Hand off** from `response.json` (`proxy.url`, `proxy.manifest`,
-   `paidThrough`, `renew`, `listing`, `warnings`), then
-   `scripts/claim.sh clean`.
+7. **Hand off** from what `claim.sh phase2` printed, which has the key
+   redacted (`proxy.url`, `proxy.manifest`, `paidThrough`, `renew`, `listing`,
+   `warnings`). Do not open `response.json` yourself: it holds the key. Then
+   run `scripts/claim.sh clean`.
 
 ## Errors
 

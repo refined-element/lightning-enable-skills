@@ -35,6 +35,9 @@ facilitates custody and settlement.
   anywhere" case the wallet must return Lightning **preimages**: use **NWC**
   (CoinOS, Alby Hub, CLINK), **LND**, or **Strike**. OpenNode does **not** return
   preimages and cannot satisfy L402.
+- **On Hermes,** use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`; do not install, add, or upgrade a
+  separate copy.
 - Tools this skill uses:
   - `access_l402_resource` — fetch a URL and auto-pay the L402 challenge if one
     comes back (the happy path).

@@ -24,13 +24,16 @@ Requires Hermes 1.0.0 or newer and [`uv`](https://docs.astral.sh/uv/) on your
 ## Connect a wallet
 
 Ask your agent to **"set up my agent wallet"**. The `agent-wallet-setup` skill
-walks through it. With an NWC wallet such as Alby Hub, the agent asks the wallet
-for a connection, you approve it in the wallet, and no connection secret is
+walks through it. With an NWC wallet such as Alby Hub, the agent calls
+`setup_wallet` with `action="connect"` and gives you the approval link it
+returns; you approve the connection in the wallet, and no connection secret is
 pasted into the chat. The wait for your approval is bounded (at most 120 seconds
 per check) and fails cleanly if nobody answers.
 
-You can also supply a wallet through your Hermes `.env` instead. The package
-forwards these optional variables to the server when they are set:
+The skills never ask you for a connection string, key, or macaroon in chat.
+For a wallet without a connect link, or for Strike or LND, put the credential
+in your Hermes `.env` yourself. The package forwards these optional variables
+to the server when they are set:
 
 | Variable | Use |
 |---|---|

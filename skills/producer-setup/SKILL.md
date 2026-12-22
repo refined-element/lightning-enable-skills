@@ -35,7 +35,9 @@ self-test purchase, the compatibility check, and the hand-off summary.
 
 - **A Lightning wallet that already exists and holds sats**, reachable over
   [NWC](https://nwc.dev) (Alby Hub, CoinOS, CLINK, or another NIP-47 wallet), or
-  permission to use the wallet the MCP is already configured with. This skill
+  permission to use the wallet the MCP is already configured with. The human
+  approves the connection in the wallet, or places its connection string in
+  configuration themselves; no wallet secret goes through the chat. This skill
   does not create or fund a wallet.
 - **A spend ceiling** for setup: about 100 sats for signup, plus the price of one
   self-test call.
@@ -44,12 +46,15 @@ self-test purchase, the compatibility check, and the hand-off summary.
 ## What you need
 
 - **[Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)**
-  installed and running.
+  installed and running. On Hermes, use the server bundled in the Lightning
+  Enable plugin, at the exact version pinned in its `mcp.json`; do not install,
+  add, or upgrade a separate copy.
 - A wallet that returns Lightning **preimages**: NWC, LND, or Strike. OpenNode
   does not return preimages and cannot pay L402 challenges.
 - The [`l402-compatibility-report`](../l402-compatibility-report/) skill, for step 6.
 - Tools this skill uses:
-  - `setup_wallet` — reports the configured wallet, or connects one over NWC.
+  - `setup_wallet` — reports the configured wallet, or connects an NWC wallet
+    through a one-click approval link (`action="connect"`).
   - `get_balance` — the real funds.
   - `budget` — `action="status"` to read limits, `action="tighten"` to lower them.
   - `create_lightning_enable_account` — pays the ~100-sat L402 Fast Lane
@@ -80,10 +85,12 @@ degrades gracefully and reports what the deployment you are pointed at supports.
 Before spending anything, get three explicit answers. Ask for all three in one
 message, then **stop and wait** — steps 1 and 2 both move money.
 
-1. **Wallet.** "Do you have a funded Lightning wallet I can reach over NWC, or
-   may I use the wallet this MCP is already connected to?" If they paste an NWC
-   connection string, treat it as a secret: never echo it back, never write it
-   into a summary.
+1. **Wallet.** "Do you have a funded Lightning wallet I can connect over NWC
+   (I send you a link to approve in the wallet), or may I use the wallet this
+   MCP is already connected to?" Never ask for a connection string in chat. If
+   one lands there anyway, do not repeat it or pass it to a tool; tell the
+   human it is in the transcript so they can revoke that connection in the
+   wallet.
 2. **Ceiling.** "What is the most I may spend to get you set up?" About 100 sats
    covers signup; add the price of one self-test call. Anything over roughly 200
    sats is generous.
@@ -96,9 +103,19 @@ money to create an account, and the account starts a 30-day trial with no card.
 
 ### 1. Install the MCP, connect the wallet, set the leash
 
-If the MCP is not installed, point the human at the
-[quick start](https://github.com/refined-element/lightning-enable-mcp#quick-start)
-and give them the one-liner for their platform:
+**On Hermes,** the MCP is already there: the Lightning Enable plugin bundles
+the server, pinned to an exact version in its `mcp.json`, and Hermes asks
+before each of its tool calls. Do not install, add, or upgrade a separate copy
+of the server, and ignore the server's own upgrade notice; new versions arrive
+only through `hermes plugins update lightning-enable` after a reviewed pin
+bump. If the plugin is not installed yet, the human runs
+`hermes plugins install lightning-enable` and
+`hermes plugins enable lightning-enable`.
+
+**On other hosts,** if the MCP is not installed, the
+[`agent-wallet-setup`](../agent-wallet-setup/) skill installs and registers it
+for each host. The one-liners, for reference (see the
+[quick start](https://github.com/refined-element/lightning-enable-mcp#quick-start)):
 
 ```
 dotnet tool install -g LightningEnable.Mcp              # .NET (NuGet)
@@ -114,15 +131,24 @@ setup_wallet()
 
 - **Success:** the wallet is configured. It reports the provider and where the
   configuration came from.
-- **No wallet yet:** the same call returns the setup steps. Ask the human for an
-  NWC connection string, then connect it:
-  `setup_wallet(nwc_connection_string="nostr+walletconnect://…")`. It validates
-  the string and probes the wallet before writing anything.
-- **It refuses to write the config:** an environment variable already selects a
-  wallet, and a config file would be ignored. The tool names the variable — ask
-  the human to unset it and try again.
-- **The probe fails or times out:** the relay is unreachable or the secret is
-  wrong. Try another NIP-47 wallet (see the table below).
+- **No wallet yet:** connect an NWC wallet with the one-click flow.
+  `setup_wallet(action="connect")` returns an approval link, `approvalUrl` for
+  Alby Hub (add `hub_url` for a self-hosted Hub) or `walletAuthUri` with
+  `wallet="nwa"` for Alby Go and other Nostr Wallet Auth wallets. Give the human
+  the link exactly as returned; it carries no secret. After they approve in the
+  wallet, call `setup_wallet(action="status", wait_seconds=60)` until it reports
+  `status: "connected"`, and read its `confirmWithUser` to the human. Restart
+  the MCP when it says `restartRequired: true`. Every other answer (pending,
+  expired, failed) is covered in
+  [`agent-wallet-setup`](../agent-wallet-setup/), step 4.
+- **A wallet without a connect link:** the human puts its connection string in
+  configuration themselves, outside the chat: `NWC_CONNECTION_STRING` in the MCP
+  server's environment (on Hermes, the Hermes `.env`) or
+  `wallets.nwcConnectionString` in `~/.lightning-enable/config.json`, then
+  restarts the MCP. Do not ask for the string, and do not pass it to a tool.
+- **`connect` refuses and names an environment variable:** the environment
+  already selects a wallet, and it wins over the config file. Ask the human to
+  unset the variable and restart, or keep the wallet the environment selects.
 
 Confirm the funds and set the leash:
 
@@ -196,10 +222,16 @@ provider to `nwc`.
   `nwcConnectionString: "<set>"`, and `usedMcpWallet: true`. Report it that way —
   the string itself is never returned, and you must never print it.
 - **The MCP's wallet is not NWC:** an LND, Strike, or OpenNode credential is not
-  a connection string, so the tool refuses and names the wallet it found. Ask the
-  human for an NWC string from a wallet app that has one (CoinOS, Alby Hub, or
-  CLINK), then pass it:
-  `l402_producer(action="configure_receive", nwc_connection_string="nostr+walletconnect://…")`.
+  a connection string, so the tool refuses and names the wallet it found. The
+  human sets the receive wallet in the Lightning Enable dashboard themselves,
+  outside the chat: on the [Settings page](https://api.lightningenable.com/dashboard/settings),
+  under **Payment Provider**, choose **Nostr Wallet Connect (your own wallet)**,
+  enter a connection string from a wallet app that has one (CoinOS, Alby Hub, or
+  CLINK), and save it (see
+  [Nostr Wallet Connect setup](https://docs.lightningenable.com/nwc-setup/account-setup)
+  for the permissions it needs). Then re-run `l402_producer(action="status")`
+  and check `receive.configured`. Do not ask for the string in chat and do not
+  pass it to `configure_receive`.
 - **Stored but not switched:** if the provider switch fails after the string is
   saved, the response says so and asks you to retry the same action. Retrying is
   safe.
@@ -485,10 +517,10 @@ never retry a call that failed on a cap.
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| `setup_wallet` probe fails or times out | Relay unreachable, or a bad NWC secret | Try another NIP-47 wallet — Alby Hub, CoinOS, or CLINK. Primal's NWC does not return preimages and cannot do L402. |
-| `setup_wallet` refuses to write the config | An environment variable already selects a wallet, so the file would be ignored | Ask the human to unset the variable the tool names, then reconnect. |
+| `setup_wallet(action="status")` reports `failed` or `expired` | The wallet was unreachable after approval, or the approval came too late | Follow [`agent-wallet-setup`](../agent-wallet-setup/) step 4: retry `status` while `stillPending` is `true`, otherwise start again with `action="connect"`. Primal's NWC does not return preimages and cannot do L402. |
+| `setup_wallet(action="connect")` refuses and names an environment variable | An environment variable already selects a wallet, so a saved connection would be ignored | Ask the human to unset that variable and restart, then connect again. |
 | `l402_producer` missing, or it answers "API key required" | The MCP has not restarted, so the new API key is not loaded | Restart the MCP, then re-run `l402_producer(action="status")`. Do not re-run signup — that pays twice. |
-| `configure_receive` refuses with a wallet name | The MCP's own wallet is LND, Strike, or OpenNode, which is not a connection string | Get an NWC string from CoinOS, Alby Hub, or CLINK and pass `nwc_connection_string`. |
+| `configure_receive` refuses with a wallet name | The MCP's own wallet is LND, Strike, or OpenNode, which is not a connection string | The human sets an NWC receive wallet on the dashboard's Settings page (**Payment Provider**), outside the chat, then re-run `action="status"`. |
 | `configure_receive` or `list_challenges` reports the route is unavailable | The deployment predates the NWC receiving lane and the challenge-listing route | Check `l402_producer(action="status")` for what the deployment supports; `status` also carries recent challenges. |
 | 500 when a challenge mints, or `challenge_persist_failed` | No receiving wallet, or the mint could not be recorded | Re-run `l402_producer(action="configure_receive")`, then `action="status"`. A challenge that cannot be recorded is refused rather than served unrecorded. |
 | 403 `l402_not_enabled` | Trial ended, the plan does not include L402, or the account is inactive | Check `l402_producer(action="status")` for the plan and subscription status. Adding billing restores the paid plan. |
@@ -505,6 +537,9 @@ never retry a call that failed on a cap.
 - **Get an explicit yes before spending.** State the total up front: about 100
   sats for signup, plus one self-test call.
 - **Tighten the budget before you spend**, not after.
+- **Never ask for a secret in chat.** Connect wallets with the approval link;
+  any connection string or key is placed by the human in configuration or the
+  dashboard, outside the chat. Never pass one to a tool.
 - **Never echo secrets.** The NWC connection string, the merchant API key,
   macaroons, and preimages never appear in your output. Report `<set>` or
   `<not set>`.

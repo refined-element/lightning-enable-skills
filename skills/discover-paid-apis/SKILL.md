@@ -91,7 +91,9 @@ the receipt.
   result it needs a wallet that returns preimages (NWC, LND, or Strike). If
   `get_balance` or `setup_wallet` says no wallet is configured, the registry
   can still be searched but not paid; use
-  [`agent-wallet-setup`](../agent-wallet-setup/) to connect one.
+  [`agent-wallet-setup`](../agent-wallet-setup/) to connect one. On Hermes,
+  use the server bundled in the Lightning Enable plugin, at the exact version
+  pinned in its `mcp.json`; do not install, add, or upgrade a separate copy.
 - Optionally, Amazap's MCP (https://amazap.com/mcp), for an Amazap buy. Its
   tools exist only when the host lists them. Without them, Amazap search still
   works through the public products API, and an Amazap buy isn't available in

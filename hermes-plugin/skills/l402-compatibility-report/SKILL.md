@@ -58,6 +58,9 @@ validation, and the report in Markdown or JSON.
   [Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)
   connected to a wallet that returns preimages (NWC, LND, or Strike). If no
   wallet is connected, use [`agent-wallet-setup`](../agent-wallet-setup/) first.
+  On Hermes, use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`; do not install, add, or upgrade a
+  separate copy.
 - Tools the paid check uses:
   - `budget`: `action="status"` for the caps and what the session has left.
   - `get_balance`: the real funds.

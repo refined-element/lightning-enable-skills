@@ -25,6 +25,9 @@ the inputs it needs, account-lessly.
   including the confirmation gate, lives in
   [`pay-l402-anywhere`](../pay-l402-anywhere/); this skill adds the research
   and citation layer on top.
+  On Hermes, use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`; do not install, add, or upgrade a
+  separate copy.
 - A small sats budget the user is comfortable spending.
 
 Argument names below are the Python server's `snake_case`. The .NET server takes

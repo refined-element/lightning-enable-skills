@@ -53,7 +53,9 @@ way to get paid, not demand. Say so to the human, and never promise sales.
   (Model Context Protocol server) with the merchant API key loaded, from
   `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`. The
   `publish` and `unpublish` actions need it. No account yet: run
-  [`producer-setup`](../producer-setup/) first.
+  [`producer-setup`](../producer-setup/) first. On Hermes, use the server bundled in the Lightning Enable plugin, at the exact
+  version pinned in its `mcp.json`; do not install, add, or upgrade a separate
+  copy.
 - **A receive wallet on the account**: Strike, OpenNode, or a Nostr Wallet
   Connect (NWC) wallet. Without one, a buyer's payment request fails, because no
   wallet can issue the invoice.
@@ -76,9 +78,9 @@ Tools this skill uses:
 
 Argument names below are the Python server's `snake_case`. The .NET server
 takes the same arguments in `camelCase`: `service_id` is `serviceId`,
-`target_url` is `targetUrl`, `price_sats` is `priceSats`, `challenge_status` is
-`challengeStatus`, and `nwc_connection_string` is `nwcConnectionString`.
-Response fields are `camelCase` in both.
+`target_url` is `targetUrl`, `price_sats` is `priceSats`, and
+`challenge_status` is `challengeStatus`. Response fields are `camelCase` in
+both.
 
 ## What `publish` creates
 
@@ -122,9 +124,11 @@ l402_producer(action="status")
   `receive.provider` plus `<set>` or `<not set>`, never the key or string. If
   nothing is configured, run `l402_producer(action="configure_receive")`: with
   no argument it reuses the MCP's own NWC wallet. If the MCP's wallet is LND,
-  Strike, or OpenNode, the tool refuses and names it; ask the human for an NWC
-  string from CoinOS, Alby Hub, or CLINK and pass it once as
-  `nwc_connection_string`, without echoing it.
+  Strike, or OpenNode, the tool refuses and names it; the human then sets the
+  receive wallet on the dashboard's
+  [Settings page](https://api.lightningenable.com/dashboard/settings), under
+  **Payment Provider**, themselves, outside the chat. Never ask for a
+  connection string in chat or pass one to a tool.
 - **`proxies.count`** against the plan: the Free Producer Sandbox allows 1
   proxy, and a proxy that was taken down still counts. A Free account that
   already has a proxy cannot publish a listing until that proxy is deleted in

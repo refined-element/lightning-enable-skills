@@ -47,7 +47,9 @@ instead: it creates the account and then runs these same steps.
 
 - **[Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)**
   (Model Context Protocol server) with the merchant API key loaded, from
-  `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`.
+  `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`. On Hermes, use the server bundled in the Lightning Enable plugin, at the exact
+  version pinned in its `mcp.json`; do not install, add, or upgrade a separate
+  copy.
 - **A receive wallet on the account**: Strike, OpenNode, or a Nostr Wallet
   Connect (NWC) wallet. Without one, no challenge can mint, because there is no
   wallet to issue the invoice.
@@ -122,13 +124,27 @@ Check four things in the result:
 
    With no argument, it reuses the NWC wallet this MCP pays from and switches the
    account's provider to `nwc`. Success reads `provider: "nwc"`,
-   `nwcConnectionString: "<set>"`, and `usedMcpWallet: true`. If the MCP's
-   wallet is LND, Strike, or OpenNode, the tool refuses and names it, because
-   none of those is a connection string. Ask the human for an NWC string from
-   CoinOS, Alby Hub, or CLINK and pass it once, without echoing it:
-   `l402_producer(action="configure_receive", nwc_connection_string="nostr+walletconnect://…")`.
-   If the result says the string was stored but the provider switch failed,
-   retry the same call; retrying is safe.
+   `nwcConnectionString: "<set>"`, and `usedMcpWallet: true`. If the result
+   says the string was stored but the provider switch failed, retry the same
+   call; retrying is safe.
+
+   If the MCP has no NWC wallet yet, connect one first with the one-click
+   flow: `setup_wallet(action="connect")` returns an approval link
+   (`approvalUrl` for Alby Hub, `walletAuthUri` with `wallet="nwa"`) that the
+   human opens and approves in the wallet; then
+   `setup_wallet(action="status", wait_seconds=60)` saves it. The full flow is
+   [`agent-wallet-setup`](../agent-wallet-setup/), step 4. A wallet without a
+   connect link goes into `NWC_CONNECTION_STRING` in the MCP server's
+   environment, by the human.
+
+   If the MCP's wallet is LND, Strike, or OpenNode, the tool refuses and names
+   it, because none of those is a connection string. The human then sets the
+   receive wallet on the Lightning Enable dashboard themselves, outside the
+   chat: on the [Settings page](https://api.lightningenable.com/dashboard/settings),
+   under **Payment Provider**, choose a provider (for NWC, **Nostr Wallet
+   Connect (your own wallet)** with a connection string from CoinOS, Alby Hub,
+   or CLINK) and save. Then re-run `l402_producer(action="status")`. Do not ask
+   for the string in chat and do not pass it to `configure_receive`.
 4. **Proxy room on the plan.** `proxies.count` is how many proxies the account
    has. The Free Producer Sandbox allows 1 proxy, and a proxy that was taken
    down still counts. If the account is at its cap, reuse the existing proxy
@@ -454,6 +470,9 @@ retry a call that failed on a cap.
 
 - **Get an explicit yes before the self-test payment**, naming the price.
 - **Tighten the budget before you spend**, not after.
+- **Never ask for a secret in chat.** A receive wallet is connected with the
+  approval link or set by the human on the dashboard; never pass a connection
+  string or key to a tool.
 - **Never echo secrets.** API keys, NWC connection strings, Strike keys, LND
   macaroons, L402 macaroons, and preimages never appear in your output. Report
   `<set>` or `<not set>`.
