@@ -110,8 +110,12 @@ Check four things in the result:
 
 1. **The key works.** "API key required" means the MCP has no key loaded. If the
    human has one, they set `LIGHTNING_ENABLE_API_KEY` or add it to
-   `~/.lightning-enable/config.json`, then restart the MCP. If they have none,
-   switch to [`producer-setup`](../producer-setup/).
+   `~/.lightning-enable/config.json`, then restart the MCP. If the key is in a
+   key file the signup or a claim saved beside the config
+   (`account-<merchantId>.key` or `claim-<proxyId>.key`, the path it reported
+   as `apiKeyStorage.path`), the human opens that file themselves to copy the
+   value. Do not open the file yourself. If they have none, switch to
+   [`producer-setup`](../producer-setup/).
 2. **L402 is on.** `merchant.l402Enabled` and `merchant.isActive` are both
    `true`. Otherwise stop; see 403 `l402_not_enabled` under "What can go wrong".
 3. **A receive wallet is set.** `receive.configured` is `true`. Report the
@@ -451,7 +455,7 @@ retry a call that failed on a cap.
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| "API key required" | The MCP has no merchant key loaded | Set `LIGHTNING_ENABLE_API_KEY` or add the key to `~/.lightning-enable/config.json`, restart the MCP, then re-run `l402_producer(action="status")`. No key at all: use `producer-setup`. |
+| "API key required" | The MCP has no merchant key loaded | The human sets `LIGHTNING_ENABLE_API_KEY` or adds the key to `~/.lightning-enable/config.json` (copying it themselves from a key file if that is where it was saved), restarts the MCP, then re-run `l402_producer(action="status")`. No key at all: use `producer-setup`. |
 | 400 on `create_proxy`, private address | The upstream is an IP address, localhost, or an internal host, resolves to a private network, or uses a port other than 80 or 443 | Deliberate SSRF block. Give a public URL with a domain name, or tunnel the upstream first. |
 | 402 `plan_proxy_limit` | The plan's proxy cap (1 on the Free Producer Sandbox, and a retired proxy still counts) | Reuse the existing proxy, delete an unused one in the dashboard, or add billing. |
 | 402 `plan_endpoint_limit` | The account is at its cap of distinct resource paths (3 for the life of a Free Producer Sandbox account) | Reuse a path that already sold, or add billing. |

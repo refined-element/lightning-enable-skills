@@ -768,3 +768,204 @@ def test_non_hermes_setup_is_still_there():
 
 def test_source_and_bundle_agree():
     assert BUILDER.differences() == []
+
+
+# --------------------------------------------------------------------------- #
+# 5. The account tools never return the key: they store it and say where
+# --------------------------------------------------------------------------- #
+# Contract: Vault specs/mcp-credential-boundary-hermes-review.md, "Result and
+# storage contract (final, 2026-12-22)", mirrored in lightning-enable-mcp's
+# shared/credential-boundary.json. `create_lightning_enable_account` and
+# `l402_producer(action="sell_url")` drop `apiKey` from every result and report
+# `apiKeyStorage { written, location, path, active, host, error }` plus
+# `apiKeyNote`. A skill that says "it returns the key", checks an `apiKey` field
+# in an MCP result, or assumes the new key is always the one the server loads
+# would send the agent looking for a value that is no longer there, or past a
+# key file it must not open.
+
+PRODUCER = SKILLS / "producer-setup" / "SKILL.md"
+
+# Text where `apiKey` is NOT an MCP tool result, each with the reason.
+APIKEY_ALLOWED = {
+    # The raw HTTP fallback: POST /api/producer/claim still returns `apiKey` to
+    # direct callers. claim.sh keeps it in response.json (0600), prints it
+    # redacted, and the skill text there never tells the agent to open the file.
+    "skills/sell-with-lightning-address/scripts/claim.sh": "raw HTTP API, redacted",
+    "hermes-plugin/skills/sell-with-lightning-address/scripts/claim.sh": "raw HTTP API, redacted",
+    # The Express/TypeScript SDK constructor option, not a tool result.
+    "skills/l402-server-integration/SKILL.md": "SDK option",
+    "hermes-plugin/skills/l402-server-integration/SKILL.md": "SDK option",
+}
+FALLBACK_HEADING = "## Fallback without `sell_url`"
+
+
+def without_raw_api_fallback(path: Path, text: str) -> str:
+    """Drop the sell skill's curl-fallback section: it reads the raw HTTP answer."""
+    if path.name != "SKILL.md" or path.parent.name != "sell-with-lightning-address":
+        return text
+    start = text.index(FALLBACK_HEADING)
+    end = text.index("\n## ", start + len(FALLBACK_HEADING))
+    return text[:start] + text[end:]
+
+
+_RETURNS_KEY = re.compile(
+    r"\b(?:returns?|get\s+back|gets\s+back|hands?\s+back|gives?\s+(?:you|back)|comes?\s+back\s+with)\b"
+    r"[^.;]{0,120}?\b(?:merchant|lightning enable|new|the|an?)?\s*api\s+key\b",
+    re.IGNORECASE,
+)
+_KEY_NEGATION = re.compile(r"\b(?:never|not|no|without|nor|instead of)\b", re.IGNORECASE)
+_FIELD_NEGATION = re.compile(r"\bnever\b|\bno `apiKey`|\bnot\b|\bremoved\b", re.IGNORECASE)
+_APIKEY_FIELD = re.compile(r"`apiKey`|\"apiKey\"|'apiKey'|\.apiKey\b|\bapiKey\s+(?:is|field)\b")
+
+
+def _flat_sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n\s*[-|]", text) if s.strip()]
+
+
+RETURNS_KEY_CASES = [
+    "It returns the merchant API key and writes it to the config.",
+    "get back a proxy URL, a manifest URL, and a Lightning Enable API key.",
+    "The tool gives you the new API key.",
+]
+NOT_RETURNS_KEY_CASES = [
+    "It never returns the API key; it stores it and reports where.",
+    "The result has no API key, only `apiKeyStorage`.",
+]
+
+
+@pytest.mark.parametrize("sentence", RETURNS_KEY_CASES)
+def test_returns_key_detector_catches(sentence: str):
+    assert _RETURNS_KEY.search(sentence) and not _KEY_NEGATION.search(sentence)
+
+
+@pytest.mark.parametrize("sentence", NOT_RETURNS_KEY_CASES)
+def test_returns_key_detector_leaves_negations(sentence: str):
+    assert not (_RETURNS_KEY.search(sentence) and not _KEY_NEGATION.search(sentence))
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_nothing_says_an_mcp_tool_returns_the_key(path: Path):
+    if rel(path) in APIKEY_ALLOWED:
+        return
+    text = re.sub(r"\s+", " ", without_raw_api_fallback(path, read(path)))
+    bad = [s for s in re.split(r"(?<=[.!?])\s", text)
+           if _RETURNS_KEY.search(s) and not _KEY_NEGATION.search(s)]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_no_skill_checks_an_apikey_field_in_a_tool_result(path: Path):
+    if rel(path) in APIKEY_ALLOWED:
+        return
+    text = without_raw_api_fallback(path, read(path))
+    bad = [s for s in _flat_sentences(text)
+           if _APIKEY_FIELD.search(s) and not _FIELD_NEGATION.search(s)]
+    assert not bad, bad
+
+
+def test_the_raw_api_fallback_is_still_there_and_still_redacts():
+    """The allowlist is not a hole: the fallback reads the raw HTTP answer, redacted."""
+    sell = read(SELL)
+    assert FALLBACK_HEADING in sell
+    claim = read(CLAIM)
+    assert "redact_key()" in claim and "not shown" in claim
+    fallback = sell[sell.index(FALLBACK_HEADING):]
+    fallback = fallback[: fallback.index("\n## ", 1)]
+    assert "Do not open `response.json` yourself" in re.sub(r"\s+", " ", fallback)
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
+def _section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    level = heading.split(" ", 1)[0]
+    rest = text[start + len(heading):]
+    m = re.search(rf"\n#{{1,{len(level)}}} ", rest)
+    return text[start : start + len(heading) + (m.start() if m else len(rest))]
+
+
+STORAGE_FIELDS = ("`apiKeyStorage`", "`written`", "`location`", "`path`", "`active`", "`apiKeyNote`")
+PREFLIGHT = ("`storage_not_durable`", "`storage_not_writable`", '`stage: "preflight"`', "`paid: false`",
+             "`LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`")
+KEY_NOT_SAVED = ("`api_key_not_saved`", '`stage: "key_storage"`', "`paid: true`")
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_storage_result_and_failures_are_documented_where_the_tool_is_used(path: Path):
+    text = _flat(read(path))
+    for needle in STORAGE_FIELDS + PREFLIGHT + KEY_NOT_SAVED:
+        assert needle.strip("`") in text, needle
+    assert "on the machine running the MCP server" in text
+
+
+def test_sell_url_key_not_saved_retries_with_the_same_arguments():
+    text = _flat(read(SELL))
+    para = text[text.index("api_key_not_saved"):][:900]
+    assert "`retryable: true`" in para
+    assert "exactly the same arguments" in para
+    assert "Never pay again" in text or "never pays again" in text.lower()
+
+
+def test_signup_key_not_saved_goes_to_the_dashboard_and_never_pays_again():
+    text = _flat(read(PRODUCER))
+    para = text[text.index("api_key_not_saved"):][:900]
+    assert "`retryable: false`" in para
+    assert "`recovery`" in para and "dashboardUrl`" in para
+    assert "regenerate" in para.lower()
+    assert "Do not run `create_lightning_enable_account` again" in para
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_preflight_refusals_are_relayed_not_worked_around(path: Path):
+    text = _flat(read(path))
+    para = text[text.index("storage_not_durable"):][:900]
+    assert "Nothing was paid" in para
+    assert "Relay the `message`" in para and "stop" in para.lower()
+    assert "do not work around" in para.lower()
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_an_inactive_key_is_a_human_step(path: Path):
+    text = _flat(read(path))
+    para = text[text.index("`active: false`"):][:900]
+    assert "themselves" in para
+    assert "Do not open the file yourself" in para
+    assert "`apiKeyStorage.path`" in para
+
+
+def test_sell_url_key_file_names_and_signals():
+    text = _flat(read(SELL))
+    store = _flat(_section(read(SELL), "### 4. Where the API key was saved"))
+    for needle in ("`claim-<proxyId>.key`", "`keyRotated: true`", "`replayed: true`", "`apiKeyStorage.written",
+                   "`apiKeyStorage.active", "`LIGHTNING_ENABLE_API_KEY`"):
+        assert needle in store, needle
+    assert "`keyRecovery`" in text
+
+
+def test_signup_key_file_name():
+    assert "`account-<merchantId>.key`" in _flat(read(PRODUCER))
+
+
+def test_recovery_warning_is_raised_before_the_paid_step():
+    sell = read(SELL)
+    before_pay = sell[: sell.index("### 3. Claim with `sell_url`")]
+    flat = _flat(before_pay)
+    assert "`recoveryWarning`" in flat
+    para = flat[flat.index("`recoveryWarning`"):][:700]
+    assert "before" in para.lower() and "recovery" in para.lower()
+
+
+@pytest.mark.parametrize("name", ("create-l402-proxy", "offer-agent-service", "producer-setup"))
+def test_key_by_hand_passages_cover_key_files(name: str):
+    """A key the signup or claim saved beside the config is copied by the human."""
+    text = _flat(read(SKILLS / name / "SKILL.md"))
+    assert "`account-<merchantId>.key`" in text and "`claim-<proxyId>.key`" in text
+    assert "Do not open the file yourself" in text
+
+
+def test_restart_steps_do_not_assume_the_new_key_is_active():
+    for path in (PRODUCER, SKILLS / "lightning-enable-account" / "SKILL.md"):
+        text = _flat(read(path))
+        assert "`apiKeyStorage.active" in text, rel(path)

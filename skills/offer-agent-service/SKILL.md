@@ -116,9 +116,13 @@ Read the account. `status` is read-only and spends nothing:
 l402_producer(action="status")
 ```
 
-- **"API key required":** the MCP has no key loaded. Set
-  `LIGHTNING_ENABLE_API_KEY` or add the key to `~/.lightning-enable/config.json`,
-  then restart the MCP.
+- **"API key required":** the MCP has no key loaded. The human sets
+  `LIGHTNING_ENABLE_API_KEY` or adds the key to
+  `~/.lightning-enable/config.json`, then restarts the MCP. If the key is in a
+  key file the signup or a claim saved beside the config
+  (`account-<merchantId>.key` or `claim-<proxyId>.key`, the path it reported
+  as `apiKeyStorage.path`), the human opens that file themselves to copy the
+  value. Do not open the file yourself.
 - **`merchant.l402Enabled` and `merchant.isActive`** must both be `true`.
 - **`receive.configured`** must be `true`. Report the wallet as
   `receive.provider` plus `<set>` or `<not set>`, never the key or string. If
@@ -311,7 +315,7 @@ Read it, repeat it to the human, and never retry a call that failed on a cap.
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| "Lightning Enable API key not configured" | No merchant key loaded | Set `LIGHTNING_ENABLE_API_KEY` or add the key to `~/.lightning-enable/config.json`, then restart the MCP. No account: use `producer-setup`. |
+| "Lightning Enable API key not configured" | No merchant key loaded | The human sets `LIGHTNING_ENABLE_API_KEY` or adds the key to `~/.lightning-enable/config.json` (copying it themselves from a key file if that is where it was saved), then restarts the MCP. No account: use `producer-setup`. |
 | "targetUrl is required to publish a capability" | `target_url` was left out | Pass the service's public base URL as `target_url`. |
 | An invalid URL error on `publish` | The target is an IP address, localhost, or an internal host, resolves to a private network, or uses a port other than 80 or 443 | Deliberate server-side request forgery (SSRF) protection. Use a public URL with a domain name. |
 | "At least one category (or hashtag) is required" | No category and no hashtag | Pass at least one. Each is 64 characters or fewer, up to 20 of each. |

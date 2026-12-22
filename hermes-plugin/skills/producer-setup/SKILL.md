@@ -58,7 +58,8 @@ self-test purchase, the compatibility check, and the hand-off summary.
   - `get_balance` — the real funds.
   - `budget` — `action="status"` to read limits, `action="tighten"` to lower them.
   - `create_lightning_enable_account` — pays the ~100-sat L402 Fast Lane
-    challenge and stores the merchant API key.
+    challenge and saves the merchant API key on the MCP server's machine,
+    reporting where (`apiKeyStorage`) but never the key.
   - `l402_producer` — the whole seller side behind one verb, with actions
     `configure_receive`, `status`, `create_proxy`, `add_endpoint`, `publish`,
     `list_challenges`, `create`, and `verify`. Pass only the arguments tagged
@@ -174,15 +175,50 @@ a 30-day trial. No card, no checkout page.
 create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
 ```
 
-- **Success:** it returns the merchant API key and writes it to
-  `~/.lightning-enable/config.json`. Do not print the key. Say "stored" instead.
+- **Success:** the result never contains the key. It saves the key on the
+  machine running the MCP server, which may not be the machine the chat runs
+  on, and reports where in `apiKeyStorage`: `written`, `location` (`config`,
+  `key_file`, or `none`), `path`, `active`, `host`, and `error`. `apiKeyNote`
+  says the same in words; repeat it to the human. Say "saved" and give the
+  path, never the key.
+  - **`apiKeyStorage.active: true`:** the key is in
+    `~/.lightning-enable/config.json` as `lightningEnableApiKey`. Go on to the
+    restart.
+  - **`active: false`:** the key is saved in its own file,
+    `~/.lightning-enable/account-<merchantId>.key`, because the config slot
+    already holds another account's key, or a `LIGHTNING_ENABLE_API_KEY`
+    environment value overrides it. Nothing was overwritten, and after a
+    restart the MCP still loads the other key. Making the new key the active
+    one is a human step: the human opens the file at `apiKeyStorage.path`
+    themselves and puts the value in their own MCP configuration (the
+    `LIGHTNING_ENABLE_API_KEY` variable or the config file). Do not open the
+    file yourself, and do not edit the configuration. Until they do, the
+    producer tools act on the other account.
+- **Refused before payment:** `error: "storage_not_durable"` or
+  `"storage_not_writable"`, with `stage: "preflight"` and `paid: false`.
+  Nothing was paid and no invoice was requested. The MCP refused because it
+  could not keep the key: a container or hosted server without
+  `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1` (storage a restart wipes), or a
+  config directory it cannot write. Relay the `message` to the human word for
+  word and stop; do not work around it (no other directory, no environment
+  change of your own). Once the human has fixed the storage, call again.
+- **Paid, key not saved:** `error: "api_key_not_saved"`,
+  `stage: "key_storage"`, `paid: true`, `accountCreated: true`,
+  `retryable: false`. The account exists, but its key is not on disk. Give the
+  human `recovery.instructions` and `recovery.dashboardUrl` from the `recovery`
+  block (`method: "dashboard"`): they sign in to the dashboard with the signup
+  email, open Settings, and regenerate the API key, then place it in their MCP
+  configuration themselves. Do not run `create_lightning_enable_account` again:
+  that pays for a second account.
 - **Confirmation gate:** if the payment is over the auto-approve threshold, the
   MCP prints a confirmation code to its **console**, where the human can read it
   and you cannot. Ask the **human** for the code, then re-call the same tool with
   `confirmation_nonce="<code>"`. Never guess a code.
 - **Restart:** the API-key-gated tools (`l402_producer`, `agent_services`) load
-  their key at startup. Tell the human to restart the MCP — in Claude Code or
-  Claude Desktop, that means restarting the app.
+  their key at startup. Once the new key is the active one
+  (`apiKeyStorage.active: true`, or the human has put it in place), tell the
+  human to restart the MCP — in Claude Code or Claude Desktop, that means
+  restarting the app.
 
 After the restart, confirm the key is live:
 
@@ -198,6 +234,10 @@ l402_producer(action="status")
 - **"API key required":** the restart has not happened yet, so the tool has no
   key. Ask the human to restart. Do **not** retry the signup — that pays a
   second time.
+- **`status` shows a different merchant:** the key was saved with
+  `active: false`, so the MCP still loads the other account's key. The human
+  copies the key from the `account-<merchantId>.key` file at
+  `apiKeyStorage.path` into their configuration themselves, then restarts.
 - **`checklistError` or `challengesError` set:** the rest of the report is still
   good. A `challengesError` here usually means the deployment predates the
   challenge-listing route, which also rules out `list_challenges` in step 5.
@@ -519,7 +559,7 @@ never retry a call that failed on a cap.
 |---|---|---|
 | `setup_wallet(action="status")` reports `failed` or `expired` | The wallet was unreachable after approval, or the approval came too late | Follow [`agent-wallet-setup`](../agent-wallet-setup/) step 4: retry `status` while `stillPending` is `true`, otherwise start again with `action="connect"`. Primal's NWC does not return preimages and cannot do L402. |
 | `setup_wallet(action="connect")` refuses and names an environment variable | An environment variable already selects a wallet, so a saved connection would be ignored | Ask the human to unset that variable and restart, then connect again. |
-| `l402_producer` missing, or it answers "API key required" | The MCP has not restarted, so the new API key is not loaded | Restart the MCP, then re-run `l402_producer(action="status")`. Do not re-run signup — that pays twice. |
+| `l402_producer` missing, or it answers "API key required" | The MCP has not restarted, so the new API key is not loaded | Restart the MCP, then re-run `l402_producer(action="status")`. If the signup reported `active: false`, or the key lives in a key file (`account-<merchantId>.key` from a signup, `claim-<proxyId>.key` from a claim), the human first opens that file themselves and copies the value into `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`. Do not open the file yourself. Do not re-run signup — that pays twice. |
 | `configure_receive` refuses with a wallet name | The MCP's own wallet is LND, Strike, or OpenNode, which is not a connection string | The human sets an NWC receive wallet on the dashboard's Settings page (**Payment Provider**), outside the chat, then re-run `action="status"`. |
 | `configure_receive` or `list_challenges` reports the route is unavailable | The deployment predates the NWC receiving lane and the challenge-listing route | Check `l402_producer(action="status")` for what the deployment supports; `status` also carries recent challenges. |
 | 500 when a challenge mints, or `challenge_persist_failed` | No receiving wallet, or the mint could not be recorded | Re-run `l402_producer(action="configure_receive")`, then `action="status"`. A challenge that cannot be recorded is refused rather than served unrecorded. |
@@ -575,7 +615,9 @@ never retry a call that failed on a cap.
 > 2. `setup_wallet()` → connected. `get_balance()` → 4,800 sats.
 >    `budget(action="tighten", per_request=200, per_session=200)`.
 > 3. `create_lightning_enable_account(email="…", max_sats=200)` → paid 100 sats,
->    key stored. "Restart the MCP, then I will keep going."
+>    `apiKeyStorage` written and active, in `~/.lightning-enable/config.json`
+>    on the MCP server's machine. "Saved. Restart the MCP, then I will keep
+>    going."
 > 4. `l402_producer(action="status")` → Individual trial, receive `<unset>`.
 > 5. `l402_producer(action="configure_receive")` → provider `nwc`, wallet `<set>`.
 > 6. `l402_producer(action="create_proxy", name="Weather API",

@@ -4,8 +4,9 @@ description: >-
   Turn a URL plus a Lightning Address into a paid L402 endpoint in one
   conversation: read the claim quote, ask the operator once, pay one L402
   challenge from the agent's wallet with l402_producer sell_url, and get back a
-  proxy URL that charges per call, a manifest URL, and a Lightning Enable API
-  key. No account, dashboard, or wallet credentials needed. Use when the
+  proxy URL that charges per call and a manifest URL, with the new account's
+  credential saved on the MCP server's machine. No account, dashboard, or
+  wallet credentials needed. Use when the
   operator wants to charge for an API they already run and has a Lightning
   Address ("charge for this API", "put my API behind Lightning", "monetize this
   endpoint", "make this URL paid"). Do NOT use to receive with Strike,
@@ -37,8 +38,10 @@ single resource rather than a whole URL, use [`sell-this`](../sell-this/).
   with a funded spending wallet that returns preimages (NWC, LND, or Strike).
   Tools this skill uses:
   - `l402_producer` with `action="sell_url"`: quote, phase 1, payment, and
-    phase 2 in one call. It stores the API key, and calling it again with the
-    same arguments resumes a paid claim instead of paying twice.
+    phase 2 in one call. It saves the account's API key on the machine running
+    the MCP server and reports where (`apiKeyStorage`); the key itself is never
+    in the result. Calling it again with the same arguments resumes a paid
+    claim instead of paying twice.
   - `budget` (`action="status"`) and `get_balance`: the ceiling and the funds.
   - `access_l402_resource`: the optional self-test purchase.
   - No `sell_url` on this MCP? Use the [curl fallback](#fallback-without-sell_url),
@@ -63,7 +66,8 @@ single resource rather than a whole URL, use [`sell-this`](../sell-this/).
     call in sats.
   - **Optional recovery:** an email address or a Nostr public key (64 hex
     characters). Recovery matters because without it the API key is the only
-    credential: lose the key and nobody can give the account back.
+    credential, and the file the MCP saves it to is its only copy: lose that
+    file and nobody can give the account back.
   - **Listing:** whether to list the endpoint publicly.
 
 Argument names below are the Python server's `snake_case`. The .NET server takes
@@ -95,6 +99,9 @@ with no `accept_terms`: it returns the quote and sends nothing.
 - `bodyRule`: the server's statement that the paid retry must send the
   identical body, and that a changed body is refused and the payment is not
   refunded. `sell_url` does this for you; the fallback must.
+- `recoveryWarning` (on the `sell_url` quote, when the arguments carry neither
+  a recovery email nor a Nostr key): the saved key file would be the only copy
+  of the account's only credential. Raise it in step 2, before the paid step.
 
 Never quote a price, a trial length, or a renewal figure from memory or from
 this file. Always read them from the quote.
@@ -106,6 +113,12 @@ renewal, the terms version and link) and ask for whatever is still missing:
 target URL, Lightning Address, name, price per call, recovery (email, Nostr
 key, or none), and whether to list publicly. Ask the operator to accept the
 terms by version.
+
+If they chose no recovery, or the quote carried `recoveryWarning`, tell them
+before they say yes: without a recovery email or Nostr key, the key file the
+MCP saves is the only copy of the account's only credential, and losing it
+loses the account. Recommend a recovery contact; going without one is their
+call.
 
 If they give a recovery email, ask: **"Does this email already have a Lightning
 Enable account?"** An email that already belongs to an account is refused only
@@ -151,30 +164,64 @@ instead of `recovery_email` for a Nostr key, never both.
   after paying. If it keeps failing, see [Errors](#errors).
 - **`success: false` with `paid: false`:** nothing was charged. See
   [Errors](#errors), fix the named argument, and call again.
+- **`error: "storage_not_durable"` or `"storage_not_writable"`**
+  (`stage: "preflight"`, `paid: false`): Nothing was paid and no invoice was
+  requested. The MCP refused because it could not keep the key: a container or
+  hosted server without `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1` (storage that a
+  restart wipes), or a config directory it cannot write. Relay the `message` to
+  the operator word for word and stop; do not work around it (no other
+  directory, no environment change of your own, no fallback script). Once the
+  operator has fixed the storage, call again with the same arguments.
+- **`error: "api_key_not_saved"`** (`stage: "key_storage"`, `paid: true`,
+  `accountCreated: true`, `retryable: true`): the claim is paid and the account
+  and proxy exist, but the key could not be written, so the claim is not
+  finished. Tell the operator what `message` and `keyRecovery` say, and ask
+  them to make the key location writable. Then call `sell_url` again with
+  exactly the same arguments: it replays the paid claim without paying, the
+  server rotates the key, and the new key is saved. Never pay again, and never
+  change an argument.
 
-### 4. Store the API key
+### 4. Where the API key was saved
 
-`sell_url` stores the key itself and says where in `apiKeyStorage.path`:
-`~/.lightning-enable/config.json` as `lightningEnableApiKey` if that slot was
-empty, otherwise `~/.lightning-enable/claim-<proxyId>.key`. Tell the operator
-which file holds it, and that it is the account's credential (the only one if
-`recovery` is `none`). Do not repeat the key in chat.
+`sell_url` never returns the key. It writes it on the machine running the MCP
+server, which may not be the machine the chat runs on, and reports where in
+`apiKeyStorage`: `written`, `location` (`config`, `key_file`, or `none`),
+`path`, `active`, `host`, `error`, and `replacedRotatedKey`. `apiKeyNote` says
+the same in words. Repeat `apiKeyNote` to the operator, tell them which file
+holds the key and that it is the account's credential (the only one if
+`recovery` is `none`), and never try to show the key.
 
+- **`apiKeyStorage.written: true`, `apiKeyStorage.active: true`:** the key is
+  in `~/.lightning-enable/config.json` as `lightningEnableApiKey` (that slot
+  was empty or held this account's key). Restart the MCP so `l402_producer`
+  uses it.
+- **`apiKeyStorage.written: true`, `active: false`:** the key is saved in its
+  own file, `~/.lightning-enable/claim-<proxyId>.key`, because the config slot
+  already holds another account's key, or a `LIGHTNING_ENABLE_API_KEY`
+  environment value overrides it. Nothing was overwritten, and the running
+  server keeps the key it had. Making this key the one the server loads is a
+  human step: the operator opens the file at `apiKeyStorage.path` themselves
+  and puts the value in their own MCP configuration. Do not open the file
+  yourself, and do not edit the configuration.
 - **`keyRotated: true`:** this claim had been redeemed before, so the server
   issued a new key and **every earlier key for this account stopped working**.
   The new key is the only valid one. Tell the operator that any key stored
-  earlier for this claim is dead and should be replaced. If the tool wrote the
-  new key to `claim-<proxyId>.key` because the server's config already held a
-  key, the operator decides whether to make the new key the one the MCP server
-  loads, and makes that change themselves; do not read or move key files
+  earlier for this claim is dead and should be replaced. When the earlier key
+  was this claim's key in the config slot, the tool replaced it there
+  (`replacedRotatedKey: true`). Otherwise, if it went to `claim-<proxyId>.key`
+  (`active: false`), making it the key the MCP server loads is the operator's
+  step, and they make that change themselves; do not read or move key files
   yourself. Not sure whether the key the server loaded still works? Call
   `l402_producer(action="status")`: an "API key" or 401 error means it is dead,
   so replacing it loses nothing.
-- **Each further redeem rotates the key again.** Once the key is stored, do not
-  call `sell_url` with the same arguments again.
-- **`apiKey` is null or missing without `keyRotated`:** the claim was made with
-  an existing account's key, so it joined that account and there is nothing new
-  to store.
+- **Each further redeem rotates the key again.** Once the key is saved
+  (`apiKeyStorage.written: true`), do not call `sell_url` with the same
+  arguments again. The one exception is `api_key_not_saved` (step 3), where
+  the replay is how the key gets saved.
+- **`replayed: true` and no key saved:** the server answered a replay without
+  a new key, so nothing new was saved. Repeat `apiKeyNote`: the account is
+  recovered with its recovery binding, or through support with the
+  `paymentHash`.
 - Any file holding a key gets `chmod 600`.
 
 ### 5. Hand off
@@ -188,7 +235,8 @@ Report from the result:
   is the [`lightning-enable-account`](../lightning-enable-account/) skill.
 - **Listing:** `listing`. Repeat each entry in `warnings` word for word. To
   list publicly, verify ownership next with [`verify-producer`](../verify-producer/).
-- **Where the key is stored** (step 4).
+- **Where the key is saved** (step 4): `apiKeyStorage.path`, whether it is
+  active, and that the path is on the MCP server's machine. Never the key.
 
 ### 6. Offer the self-test
 
@@ -326,6 +374,7 @@ Nothing was invoiced or charged. Fix the named field and call again.
 | `claim_unavailable`, `feature_not_enabled` (404) | Claims are not available on this deployment right now. | Stop; check the quote later. No retry loop. |
 | `rate_limited` (429) | Too many claim requests, from this address or from all callers together. | Wait, then call again. |
 | `network_error` | No answer reached the agent. | Call again. |
+| `storage_not_durable`, `storage_not_writable` (`sell_url`, `stage: "preflight"`) | The MCP cannot keep the key: its storage does not survive a restart (container or hosted server without `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`), or its config directory is not writable. No invoice was requested. | Relay the `message` and stop. The operator fixes the storage; then call again with the same arguments. |
 
 ### After payment: the payment is spent
 
@@ -341,6 +390,7 @@ briefly down), and `invalid_target_url` (DNS may have recovered). Wait
 |---|---|---|
 | `claim_body_mismatch` | The body changed after payment. | Restore the original body (`sell_url`: the original arguments) and resend with the same token. Never pay again for an edited body without a yes. |
 | `merchant_exists` | An account already uses that recovery email. | The claim must be resent with that account's API key in an `X-API-Key` header. Never ask for the key in chat. With `sell_url`: the tool does not resend the claim with an account key; it reports `merchant_exists` with `paid: true` and says to contact support. Do not change the arguments or claim again; give the operator the `paymentHash` and point them at support@lightningenable.com. In the fallback: once the operator has set `LIGHTNING_ENABLE_SHELL_API_KEY` to that account's key for the shell themselves, and said yes, run `scripts/claim.sh phase2 --existing-account`; it sends the same body and token plus the key on stdin, and refuses before any request without the variable. That claim joins their account, so its plan cap or existing wallet can still refuse it (`plan_limit_reached`, `receive_lane_already_configured`): then stop as below. |
+| `api_key_not_saved` (`sell_url`, `stage: "key_storage"`) | Paid; the account and proxy exist, but the key could not be saved, so the claim is not finished. | Once the operator has made the key location writable, call `sell_url` again with exactly the same arguments (no second payment; the server rotates the key and the new one is saved). Never pay again. |
 | `invalid_l402_token`, `invalid_authorization` | The token is invalid, expired, or malformed. | A malformed `auth.header` can be saved again from the payment result. Otherwise stop as below. |
 | anything else | The claim could not be completed. | Stop as below. |
 
@@ -379,8 +429,9 @@ again.
 > 3. `l402_producer(action="sell_url", target_url="https://api.example-weather.dev",
 >    lightning_address="alice@example-wallet.com", name="Example Weather",
 >    price_sats=<price per call>, accept_terms="<terms.version>")`: success.
-> 4. The key is in `~/.lightning-enable/config.json` (`apiKeyStorage.path`);
->    restart the MCP to manage the account with `l402_producer`.
+> 4. `apiKeyStorage`: written, active, path `~/.lightning-enable/config.json`
+>    on the MCP server's machine. "Saved; restart the MCP to manage the account
+>    with `l402_producer`."
 > 5. Hand off: proxy URL, manifest URL, paid through `<paidThrough>`, unlisted
 >    until ownership is verified (`verify-producer`), where the key is. Offer the self-test.
 

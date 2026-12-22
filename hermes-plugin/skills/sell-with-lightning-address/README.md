@@ -23,7 +23,8 @@ custody and settlement.
 - An API on a public `https` hostname.
 - A Lightning Address (`name@domain`) from a wallet provider that supports them.
 - Optionally, a recovery email or Nostr public key. Without one, the API key is
-  the only credential for the account.
+  the only credential for the account, and the file the MCP saves it to is its
+  only copy.
 
 ## Try it
 
@@ -38,10 +39,15 @@ custody and settlement.
 3. Calls `l402_producer(action="sell_url", ...)`, which sends the claim, pays
    the 402 from the agent's wallet within its ceiling, and sends the same claim
    again with the payment token.
-4. The MCP stores the new API key in a local file (mode 600), and the agent
-   tells you which one. If a retry makes the server issue a fresh key, the
-   agent tells you the old one stopped working; you decide which key the MCP
-   loads. The skill's shell script never reads a key file: `claim.sh status`
+4. The MCP saves the new API key in a file (mode 600) on the machine it runs
+   on and reports the path, never the key; the agent tells you which file and
+   whether the MCP will use it after a restart. If another account's key is
+   already configured, the new key goes to its own `claim-<proxyId>.key` file
+   and you decide whether to make it the active one, by opening the file
+   yourself. If a retry makes the server issue a fresh key, the agent tells
+   you the old one stopped working. If the MCP cannot keep a key (storage a
+   restart would wipe, or a folder it cannot write), it refuses before any
+   payment. The skill's shell script never reads a key file: `claim.sh status`
    uses only `LIGHTNING_ENABLE_SHELL_API_KEY`, which you set for the shell.
 5. Gives you the proxy URL and the manifest URL, and offers one self-test
    purchase.
