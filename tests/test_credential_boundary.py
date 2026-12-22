@@ -969,3 +969,34 @@ def test_restart_steps_do_not_assume_the_new_key_is_active():
     for path in (PRODUCER, SKILLS / "lightning-enable-account" / "SKILL.md"):
         text = _flat(read(path))
         assert "`apiKeyStorage.active" in text, rel(path)
+
+
+# --------------------------------------------------------------------------- #
+# 6. verify-producer and sell-with-lightning-address agree on the claim token
+# --------------------------------------------------------------------------- #
+# The first successful `sell_url` result carries `verification` with the
+# ownership token (lightning-enable-mcp producer_sell_url._verification_block,
+# in the pinned 2.6.0); only a replay comes back without it, and then
+# `l402_producer(action="verification_token")` issues one. The token is meant
+# to be published on the seller's site or DNS, so showing it is expected.
+
+_NO_TOKEN_FROM_SELL_URL = re.compile(
+    r"`sell_url`[^.|]{0,80}\b(?:doesn't|does not|don't|never)\s+(?:include|carry|return)[^.|]{0,40}\bverification"
+    r"|`sell_url`[^.|]{0,40}result,?\s+which carries no token"
+    r"|ran through `sell_url`, so there's no token",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("path", (VERIFY_SKILL, SELL), ids=rel)
+def test_no_skill_says_the_first_sell_url_result_lacks_the_token(path: Path):
+    hits = _NO_TOKEN_FROM_SELL_URL.findall(_flat(read(path)))
+    assert not hits, hits
+
+
+def test_both_skills_say_the_sell_url_result_carries_the_token():
+    sell = _flat(read(SELL))
+    assert "The claim response carries the verification token" in sell
+    verify = _flat(read(VERIFY_SKILL))
+    assert "The first successful `sell_url` result carries `verification.token`" in verify
+    assert 'l402_producer(action="verification_token"' in verify
