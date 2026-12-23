@@ -159,10 +159,11 @@ l402_producer(action="status")
   this session and the signup reported `apiKeyStorage.active: true`, the MCP
   needs a restart. If it reported `active: false`, the key is in its own file
   (`apiKeyStorage.path`, on the MCP server's machine) because another key was
-  configured: the human opens that file themselves, puts the value in their
-  MCP configuration, and restarts. Do not open the file yourself. Do **not**
-  run `create_lightning_enable_account` again: that pays for a second
-  account.
+  configured or the config file could not be updated (`apiKeyNote` says
+  which): the human opens that file themselves, puts the value in their MCP
+  configuration, and restarts. Do not open the file yourself. Do **not** run
+  `create_lightning_enable_account` again: it returns no key, and with a
+  different email it pays for a second account.
 - **`success: false` with `httpStatus: 403`:** the account is blocked by
   subscription enforcement. This is the lapse case. Go to
   [Reading a 403](#reading-a-403) and use the quote, which still answers.

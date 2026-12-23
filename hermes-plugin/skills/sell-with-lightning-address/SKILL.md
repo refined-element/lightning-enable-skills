@@ -158,10 +158,28 @@ instead of `recovery_email` for a Nostr key, never both.
   threshold. Ask the operator for the code from the MCP's console and call
   again with the same arguments plus `confirmation_nonce="<code>"`. Never guess
   a code.
-- **`success: false` with `paid: true`:** the payment is spent. Call
-  `sell_url` again with **exactly the same arguments** before `tokenExpiresAt`:
-  it skips the payment and redeems the saved token. Never change an argument
-  after paying. If it keeps failing, see [Errors](#errors).
+- **`success: false` with `paid: true` (or `"unknown"`):** the payment is
+  spent. Never pay again and never change an argument. Except for
+  `claim_busy` (below), read the `recovery` block (`keyRecovery` when the key
+  could not be saved):
+  - **It has `retryDeadlineNote`:** follow `message` and `instructions`. When
+    they say to call `sell_url` again with **exactly the same arguments**, do
+    it before the deadline the note states: the call skips the payment and
+    redeems the saved token. The note gives the server's `tokenExpiresAt`
+    when the server sends one; otherwise it says the token is accepted for a
+    limited time after the challenge. If it keeps failing, see
+    [Errors](#errors).
+  - **It has `method`** (for example after `api_key_not_returned`, or
+    `invalid_l402_token` on a paid claim): this tool cannot finish the claim.
+    Do not call again, and do not start a new claim for the same URL. Give
+    the operator `recovery.instructions`: the dashboard with the claim's
+    recovery email, or support@lightningenable.com with the payment hash.
+- **`error: "claim_busy"`** (`stage: "claim_lock"`): another call for the same
+  claim is still running. This call requested and paid nothing. Wait for it to
+  finish, then call again with the same arguments. `claim_lock_failed` means
+  the claim's lock file could not be created; nothing was requested or paid by
+  this call. Relay the `message`; the operator fixes the directory, then call
+  again.
 - **`success: false` with `paid: false`:** nothing was charged. See
   [Errors](#errors), fix the named argument, and call again.
 - **`error: "storage_not_durable"` or `"storage_not_writable"`**
@@ -177,9 +195,10 @@ instead of `recovery_email` for a Nostr key, never both.
   and proxy exist, but the key could not be written, so the claim is not
   finished. Tell the operator what `message` and `keyRecovery` say, and ask
   them to make the key location writable. Then call `sell_url` again with
-  exactly the same arguments: it replays the paid claim without paying, the
-  server rotates the key, and the new key is saved. Never pay again, and never
-  change an argument.
+  exactly the same arguments, before the deadline in
+  `keyRecovery.retryDeadlineNote`: it replays the paid claim without paying,
+  the server rotates the key, and the new key is saved. Never pay again, and
+  never change an argument.
 
 ### 4. Where the API key was saved
 
@@ -196,9 +215,11 @@ holds the key and that it is the account's credential (the only one if
   was empty or held this account's key). Restart the MCP so `l402_producer`
   uses it.
 - **`apiKeyStorage.written: true`, `active: false`:** the key is saved in its
-  own file, `~/.lightning-enable/claim-<proxyId>.key`, because the config slot
-  already holds another account's key, or a `LIGHTNING_ENABLE_API_KEY`
-  environment value overrides it. Nothing was overwritten, and the running
+  own file, usually `~/.lightning-enable/claim-<proxyId>.key`
+  (`apiKeyStorage.path` has the exact name), because the config slot already
+  holds another account's key, a `LIGHTNING_ENABLE_API_KEY` environment value
+  overrides it, or `config.json` could not be updated (`apiKeyNote` says
+  which). Nothing was overwritten, and the running
   server keeps the key it had. Making this key the one the server loads is a
   human step: the operator opens the file at `apiKeyStorage.path` themselves
   and puts the value in their own MCP configuration. Do not open the file
@@ -218,10 +239,12 @@ holds the key and that it is the account's credential (the only one if
   (`apiKeyStorage.written: true`), do not call `sell_url` with the same
   arguments again. The one exception is `api_key_not_saved` (step 3), where
   the replay is how the key gets saved.
-- **`replayed: true` and no key saved:** the server answered a replay without
-  a new key, so nothing new was saved. Repeat `apiKeyNote`: the account is
-  recovered with its recovery binding, or through support with the
-  `paymentHash`.
+- **A replay (`replayed: true`) after the key was already stored:** `success: true` with
+  `apiKeyStorage` describing the key stored earlier, and a note that says so.
+  Nothing new was saved, and nothing was paid.
+- **`stateNote` on a success:** the key is stored, but the claim could not be
+  marked finished. Do not call `sell_url` again for this claim unless the
+  stored key is lost: another call can rotate the working key.
 - Any file holding a key gets `chmod 600`.
 
 ### 5. Hand off
@@ -332,7 +355,8 @@ reads secrets from files or stdin, never from the command line.
    - **200, `replayed: true`, `keyRotated: false`:** no key in the body; the
      claim joined an existing account.
    - **Anything else, or no answer:** resend the identical body with the same
-     token (`claim.sh phase2` again) before `expiresAt`, if
+     token (`claim.sh phase2` again) before the paid token's deadline (see
+     [After payment](#after-payment-the-payment-is-spent)), if
      [Errors](#errors) lists the code as retryable after payment. Never edit
      `body.json` and never pay again.
 6. **Store the key:** run `scripts/claim.sh store-key-file`, which writes
@@ -379,19 +403,25 @@ Nothing was invoiced or charged. Fix the named field and call again.
 ### After payment: the payment is spent
 
 **Retry with the same arguments (`sell_url`), or the same `body.json` and the
-same `auth.header` (fallback), before the token's `expiresAt`, for these codes
+same `auth.header` (fallback), before the paid token's deadline, for these codes
 only:** `claim_contended`, `claim_failed`, `payment_provider_busy`,
 `upstream_unavailable`, `challenge_persist_failed`, `rate_limited` (429),
 `network_error`, `invalid_lightning_address` (the provider may have been
 briefly down), and `invalid_target_url` (DNS may have recovered). Wait
 `Retry-After` when given. `sell_url` already retries a few times by itself.
 
+The deadline: with `sell_url`, read `recovery.retryDeadlineNote`. In the
+fallback, it is the 402's `tokenExpiresAt` when the server sends one, otherwise
+a limited time after the challenge. The 402's `expiresAt` is the invoice's
+expiry, not this deadline.
+
 | Code | Tell the operator | Then |
 |---|---|---|
 | `claim_body_mismatch` | The body changed after payment. | Restore the original body (`sell_url`: the original arguments) and resend with the same token. Never pay again for an edited body without a yes. |
 | `merchant_exists` | An account already uses that recovery email. | The claim must be resent with that account's API key in an `X-API-Key` header. Never ask for the key in chat. With `sell_url`: the tool does not resend the claim with an account key; it reports `merchant_exists` with `paid: true` and says to contact support. Do not change the arguments or claim again; give the operator the `paymentHash` and point them at support@lightningenable.com. In the fallback: once the operator has set `LIGHTNING_ENABLE_SHELL_API_KEY` to that account's key for the shell themselves, and said yes, run `scripts/claim.sh phase2 --existing-account`; it sends the same body and token plus the key on stdin, and refuses before any request without the variable. That claim joins their account, so its plan cap or existing wallet can still refuse it (`plan_limit_reached`, `receive_lane_already_configured`): then stop as below. |
 | `api_key_not_saved` (`sell_url`, `stage: "key_storage"`) | Paid; the account and proxy exist, but the key could not be saved, so the claim is not finished. | Once the operator has made the key location writable, call `sell_url` again with exactly the same arguments (no second payment; the server rotates the key and the new one is saved). Never pay again. |
-| `invalid_l402_token`, `invalid_authorization` | The token is invalid, expired, or malformed. | A malformed `auth.header` can be saved again from the payment result. Otherwise stop as below. |
+| `api_key_not_returned` (`sell_url`, `stage: "key_storage"`) | Paid; the server answered without an API key, so the tool has none to save. | Do not call again. Give the operator `recovery.instructions`: the dashboard with the claim's recovery email, or support with the payment hash. |
+| `invalid_l402_token`, `invalid_authorization` | The token is invalid, expired, or malformed. | A malformed `auth.header` can be saved again from the payment result. With `sell_url` on a paid claim, follow `recovery.instructions`. Otherwise stop as below. |
 | anything else | The claim could not be completed. | Stop as below. |
 
 **Stop:** give the operator the `paymentHash` (from the result or

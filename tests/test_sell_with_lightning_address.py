@@ -315,11 +315,13 @@ def test_the_operator_decides_which_key_the_mcp_loads():
 
 def test_authenticated_claim_has_no_key_to_store():
     # sell_url never returns `apiKey`, so the old "`apiKey` is null or missing"
-    # check cannot work. A replay the server answered without a key is told apart
-    # by `replayed` and the storage result, and nothing new was saved.
+    # check cannot work. A replay the server answered without a key is a success
+    # only when this claim's key is already stored (nothing new was saved);
+    # otherwise it is api_key_not_returned, which has its own row.
     store = flat(section("### 4. Where the API key was saved"))
-    assert "**`replayed: true` and no key saved:**" in store
-    assert "nothing new was saved" in store
+    assert "**A replay (`replayed: true`) after the key was already stored:**" in store
+    assert "Nothing new was saved" in store
+    assert "`api_key_not_returned`" in read(SKILL)
     assert "`apiKey` is null or missing" not in store
 
 
