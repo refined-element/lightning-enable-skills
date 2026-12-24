@@ -886,7 +886,8 @@ def _section(text: str, heading: str) -> str:
     return text[start : start + len(heading) + (m.start() if m else len(rest))]
 
 
-STORAGE_FIELDS = ("`apiKeyStorage`", "`written`", "`location`", "`path`", "`active`", "`apiKeyNote`")
+STORAGE_FIELDS = ("`apiKeyStorage`", "`written`", "`location`", "`path`", "`active`", "`host`", "`error`",
+                  "`apiKeyNote`")
 PREFLIGHT = ("`storage_not_durable`", "`storage_not_writable`", '`stage: "preflight"`', "`paid: false`",
              "`LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`")
 KEY_NOT_SAVED = ("`api_key_not_saved`", '`stage: "key_storage"`', "`paid: true`")

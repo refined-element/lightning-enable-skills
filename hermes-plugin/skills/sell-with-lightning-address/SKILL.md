@@ -252,20 +252,26 @@ holds the key and that it is the account's credential (the only one if
   environment value, or in its own file beside the config, usually
   `claim-<proxyId>.key` (`apiKeyStorage.path` gives the absolute path on the
   MCP server's machine). `apiKeyNote` explains whether another account's key
-  was configured or the config could not be updated. Nothing was overwritten,
-  and the running server keeps the key it had. Making this key the one the
+  was configured or the config could not be updated. A different key is never
+  overwritten; the running server keeps the key it had. Making this key the one the
   server loads is a human step: the operator opens the file at
   `apiKeyStorage.path` themselves and configures it outside chat. Do not open
   the file yourself, and do not edit the configuration.
 - **`keyRotated: true`:** this claim had been redeemed before, so the server
   issued a new key and **every earlier key for this account stopped working**.
   The new key is the only valid one. Tell the operator that any key stored
-  earlier for this claim is dead and should be replaced. When the earlier key
-  was this claim's key in the config slot, the tool replaced it there
-  (`replacedRotatedKey: true`). Otherwise, if it went to `claim-<proxyId>.key`
-  (`active: false`), making it the key the MCP server loads is the operator's
-  step, and they make that change themselves; do not read or move key files
-  yourself. Not sure whether the key the server loaded still works? Call
+  earlier for this claim is dead and should be replaced. When this claim's own
+  earlier key was still where the tool stored it, in the config slot or in
+  this claim's own key file (recognised by its fingerprint), the tool replaced
+  it in place (`replacedRotatedKey: true`, with `location` saying which). A
+  different account's key, or a file whose key the tool does not recognise, is
+  left untouched; the new key then goes to its own file, with a random suffix
+  if `claim-<proxyId>.key` is taken. `replacedRotatedKey` says whether the old
+  key was replaced, not whether the server will load the new one: that is
+  `active`. When `active` is `false`, making it the key the MCP server loads
+  is the operator's step, and they make that change themselves;
+  do not read or move key files yourself. Not sure whether the key the server
+  loaded still works? Call
   `l402_producer(action="status")`: an "API key" or 401 error means it is dead,
   so replacing it loses nothing.
 - **Each further redeem rotates the key again.** Once the key is saved

@@ -41,7 +41,11 @@ authoritative contract; if this note and they disagree, they win.
   when that environment value equals the stored key, wherever the key was
   stored. Without it, it is true only for the config slot while that slot
   still holds the key.
-- A different key is never overwritten. If `active` is `false`, making the new
+- A different key is never overwritten. A rotated `sell_url` key replaces
+  this claim's own earlier key where it was stored, in the config slot or in
+  this claim's own key file, only while that place still holds the old key
+  (recognised by its fingerprint); `replacedRotatedKey` is then true.
+  `replacedRotatedKey` is not `active`. If `active` is `false`, making the new
   key active is a human step outside chat. Do not read, move, or edit key or
   config files yourself.
 
