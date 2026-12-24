@@ -58,7 +58,7 @@ import make_manifest  # noqa: E402
 
 import pinned_ref  # noqa: E402  - tests/, already on the path
 
-PINNED_COMMIT = "b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7"
+PINNED_COMMIT = "2a3a407249316aa3d0e3917b545c7d98e26dc3c4"
 MANIFEST_PATH = REPO_ROOT / "manifests" / f"{PINNED_COMMIT}.json"
 INSTALLER = TOOLS / "install_skills.py"
 
