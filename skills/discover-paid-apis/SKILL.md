@@ -505,7 +505,10 @@ Both carry `receipt_written`, which says whether the durable receipt landed. The
 show it.
 
 - **Success:** report the sats paid and the body, as above.
-- **`requiresConfirmation: true`:** the amount is above the auto-approve tier.
+- **`requiresConfirmation: true`:** the amount is above the auto-approve tier,
+  or it is the session's first payment (the default
+  `session.requireApprovalForFirstPayment: true`); `confirmationReason`
+  (MCP 2.7.1+) says which.
   The code went to the human, never to you. Ask for it, then repeat the call with
   the same `url` and `max_sats` and `confirmation_nonce="<code>"`. Codes are
   bound to the amount, the tool, and the URL. Never guess one.
@@ -634,7 +637,7 @@ After a paid failure:
 | The quoted price is above the user's cap | Policy refusal | Refuse and buy nothing; say the price and the cap. Never raise the cap or split the purchase to fit under it. |
 | A budget denial on the direct path | Policy refusal: a per-payment or per-session cap on the MCP wallet | Report the limit the error names. Don't retry with a smaller `max_sats` to squeeze under it. Only the human changes the config file. |
 | Payments refused while no BTC price is available | USD limits on the MCP wallet can't be checked during a price outage | Expected on the direct path: USD limits fail closed. When the operator set sats-denominated limits, small payments may keep working during a price outage. |
-| `requiresConfirmation: true` | The amount is above the MCP auto-approve tier | Ask the human for the code, then repeat the same call with `confirmation_nonce`. Never guess a code. |
+| `requiresConfirmation: true` | The amount is above the MCP auto-approve tier, or it is the session's first payment (`confirmationReason` says which) | Ask the human for the code, then repeat the same call with `confirmation_nonce`. Never guess a code. |
 | The invoice costs more than `max_sats` | The seller raised the price since the listing | Nothing was paid. Tell the human the real price, and ask again only if it is within the user's cap; never above the user's cap. Never guess a price. |
 | The payment didn't go through | Payment failure: a wallet, route, or invoice error | Report it, and check the outcome before any retry. Never retry with a smaller cap or `max_sats` to squeeze under a limit. |
 | The outcome of a buy or a payment is unclear | A dropped connection or a timeout | Check before any retry: `get_order` or `orders` on the Amazap path, `receipts(source="session")` on the direct path. A pending or unclear payment is never replaced by a second one. |

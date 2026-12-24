@@ -4,7 +4,10 @@ This note covers `create_lightning_enable_account` and
 `l402_producer(action="sell_url")` in Lightning Enable MCP **2.7.0**, release
 commit `4a597bc4fb2c8fd1766ca2299db71c070f2a6f4f`. The server's
 `CHANGELOG.md` section `[2.7.0]` and `shared/credential-boundary.json` are the
-authoritative contract; if this note and they disagree, they win.
+authoritative contract; if this note and they disagree, they win. MCP 2.7.1
+(release commit `b52aed6`) left `shared/credential-boundary.json` unchanged;
+it only changed confirmation wording and added `confirmationReason`, so this
+note applies to 2.7.1 as well.
 
 ## What changed for the agent
 

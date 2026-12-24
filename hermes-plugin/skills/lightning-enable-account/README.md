@@ -83,7 +83,8 @@ stays active, and you can pay again at any time.
 
 - An explicit human yes before every payment, with the quoted sats stated.
 - The cap (`max_sats`) is set to the quoted price. Above the operator's
-  auto-approve threshold the MCP sends a confirmation code to the human, never
+  auto-approve threshold, and for the first payment of a server session by
+  default, the MCP sends a confirmation code to the human, never
   to the agent.
 - One payment at a time, and never a second call to "check": every call to the
   renewal tool pays a fresh invoice.

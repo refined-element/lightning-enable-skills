@@ -17,8 +17,8 @@ unlocks.
 
 The skills target Lightning Enable MCP 2.x and call only the tool names its
 default `standard` profile advertises. Signup and `sell_url` recovery follow the
-released **2.7.0** contract; the Hermes plugin pins
-`lightning-enable-mcp==2.7.0`. See the
+released **2.7.0** contract, unchanged in 2.7.1; the Hermes plugin pins
+`lightning-enable-mcp==2.7.1`. See the
 [credential-storage and recovery guide](skills/producer-setup/references/mcp-270-recovery.md).
 
 ### Get started
@@ -134,17 +134,17 @@ cd lightning-enable-skills
 # Read the installer, then check it against the digest the manifest records.
 # This is the one step nothing can do for you: it is what makes the rest trustworthy.
 sha256sum tools/install_skills.py
-python3 -c "import json; print(json.load(open('manifests/b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7.json'))['installer_sha256'])"
+python3 -c "import json; print(json.load(open('manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json'))['installer_sha256'])"
 
 # Stage the pinned bundle somewhere that is NOT a skills folder. The commit
 # comes from the manifest, so there is no version for you to type.
 python3 tools/install_skills.py fetch \
-    --manifest manifests/b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7.json \
+    --manifest manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json \
     --staging ./le-skills-staging
 
 # Verify the whole bundle against that local manifest, then install
 python3 tools/install_skills.py install \
-    --manifest manifests/b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7.json \
+    --manifest manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json \
     --staging ./le-skills-staging \
     --dest ~/.claude/skills \
     --skill agent-wallet-setup

@@ -98,7 +98,10 @@ agent_services(action="settle", l402_endpoint="<url from the agreement or listin
 ```
 This pays the provider's L402 endpoint (same auto-pay flow as buying any L402
 resource) and returns the delivered service result. `method` is `GET` or `HEAD`;
-write methods are refused. If the amount is over the auto-approve threshold, the
+write methods are refused. If the amount is over the auto-approve threshold, or
+it is the session's first payment (the default
+`session.requireApprovalForFirstPayment: true`; `confirmationReason` says
+which), the
 Python server prints a confirmation code to its **console** for the human; ask
 the human for it, then re-call `settle` with the same arguments plus
 `confirmation_nonce="<code>"`. Never guess a code. The .NET server has no

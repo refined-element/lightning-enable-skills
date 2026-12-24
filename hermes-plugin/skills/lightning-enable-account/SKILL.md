@@ -267,7 +267,10 @@ payment extended it. The tool always mints fresh, so this appears mainly when a
 raw L402 client replays a token.
 
 **A confirmation code.** When `max_sats` is above the operator's auto-approve
-threshold, the result is `requiresConfirmation: true`. The MCP sends a 6-character
+threshold, or this is the first payment of the server session (the default
+`session.requireApprovalForFirstPayment: true`), the result is
+`requiresConfirmation: true`; from MCP 2.7.1 its `confirmationReason` says which
+(`first_payment` or `above_threshold`). The MCP sends a 6-character
 code to the human on its approval channel: its console by default, or a webhook
 or file on a hosted server. The code never appears in a tool result, so you
 cannot read it. Ask the human for it, then re-call with **the same**

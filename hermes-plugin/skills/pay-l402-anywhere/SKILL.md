@@ -96,8 +96,11 @@ the `200 OK` body. `max_sats` refuses any invoice above your cap.
 If you already hold a challenge, use `pay_l402_challenge` instead.
 
 ### 4. Handle the confirmation gate
-If a payment is **over the auto-approve threshold**, the MCP does **not** pay
-silently. It prints a confirmation code to its **console** (or the confirmation
+If a payment is **over the auto-approve threshold**, or is the **first payment
+of the server session** (the default `session.requireApprovalForFirstPayment:
+true` asks whatever the amount), the MCP does **not** pay
+silently. From MCP 2.7.1 the result's `confirmationReason` says which
+(`first_payment` or `above_threshold`). It prints a confirmation code to its **console** (or the confirmation
 channel the operator configured), where the human can read it and you cannot.
 Ask the **human** for that code, then re-call the **same** payment tool with the
 same arguments plus `confirmation_nonce="<code>"`. Never invent or guess a code.
