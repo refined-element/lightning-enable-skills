@@ -38,7 +38,9 @@ The server sets the price. The skill never quotes one from memory; see
 - [Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)
   **2.1.0 or later** (the version that adds the renewal tool).
 - Your merchant API key, configured in the MCP server (it loads the key
-  itself; restart the MCP after a key is written). On Hermes, use the server
+  itself; restart the MCP after a key is written). A key saved to its own key
+  file because another key was already configured is not loaded until you put
+  it in the MCP's configuration yourself. On Hermes, use the server
   bundled in the Lightning Enable plugin at its pinned version.
 - To renew: a funded wallet that returns Lightning preimages, such as a Nostr
   Wallet Connect (NWC) wallet (CoinOS, Alby Hub, CLINK), an LND node, or Strike.

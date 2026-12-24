@@ -123,9 +123,13 @@ and publish it only where step 3 puts it.
   ran through the sibling skill's curl fallback, copy the token before
   `claim.sh clean` deletes the response:
   `scripts/verify.sh token <proxyId> --from-claim` (or pass the response file
-  after `--from-claim`). A replayed claim answer carries `token: null`, and the
-  `sell_url` tool result doesn't include the `verification` block, so in those
-  cases issue one.
+  after `--from-claim`). The first successful `sell_url` result carries
+  `verification.token` with the same instructions, and the MCP stores the
+  token beside its config so `l402_producer(action="verify")` finds it; use
+  that token. A replayed claim answer carries `token: null` (with `sell_url`,
+  its `tokenNote` says so); then issue one with
+  `l402_producer(action="verification_token", proxy_id="<proxyId>")` or the
+  script below.
 - **Otherwise, issue one:** `scripts/verify.sh token <proxyId>`. It saves the
   token to `~/.lightning-enable/verify-<proxyId>.token` (mode 600) and prints
   the answer with the token redacted. **The token is shown once**; only its
@@ -237,9 +241,11 @@ l402_producer(action="publish", proxy_id="<proxyId>")
 
 This calls `PUT /api/proxy/{proxyId}/manifest/settings` with
 `manifestEnabled` and `manifestPubliclyListed` set to `true`, using the key the
-MCP server loaded. Prefer it. If that key belongs to another account (the
-claim's key sits in a `claim-<proxyId>.key` file), or there is no MCP, either
-the operator configures the server with the right key and restarts it, or,
+MCP server loaded. Prefer it. If that key belongs to another account
+(`sell_url` reported `apiKeyStorage.active: false`; `apiKeyStorage.path` names
+where the claim's key was saved, usually a `claim-<proxyId>.key` file), or
+there is no MCP, either the operator opens that file themselves, configures
+the server with the key, and restarts it (do not open the file yourself), or,
 with the operator's yes, run `scripts/verify.sh list <proxyId>` with
 `LIGHTNING_ENABLE_SHELL_API_KEY` set by the operator. See
 [After the token](#after-the-token) for the listing errors.
@@ -292,7 +298,7 @@ retry costs only rate limit.
 | 429 | Too many requests: the `POST` calls allow 10 per minute per key. | Wait `Retry-After`, then once more. |
 | `exists: you already hold a token` (`verify.sh`) | A token for this proxy is already saved locally. | Publish that one. Only with a yes, `--reissue`. |
 | `this proxy is verified` (`verify.sh`) | A new token would unverify and unlist it. | Stop, or `--reissue` with a yes. |
-| `has no verification.token` (`verify.sh --from-claim`) | The claim answer was a replay or the `sell_url` result, which carries no token. | `scripts/verify.sh token <proxyId>`. |
+| `has no verification.token` (`verify.sh --from-claim`) | The claim answer was a replay, which carries no token (a first `sell_url` result carries it, but `--from-claim` reads only the fallback's response file). | Use the token from the first `sell_url` result, or issue one: `l402_producer(action="verification_token", proxy_id="<proxyId>")` or `scripts/verify.sh token <proxyId>`. |
 | HTTP `000` | No answer reached the agent. | Run it again. |
 
 ### After the token
@@ -357,8 +363,8 @@ and [lightningenable.com](https://www.lightningenable.com) for support.
 >
 > 1. `scripts/verify.sh state forecast-api-a1b2`: `verified: false`,
 >    `tokenIssued: true`, target host `api.example.com`.
-> 2. The claim ran through `sell_url`, so there's no token to hand:
->    `scripts/verify.sh token forecast-api-a1b2` saves a new one.
+> 2. The claim's `sell_url` result was a replay, so its `verification` block
+>    has no token: `scripts/verify.sh token forecast-api-a1b2` saves a new one.
 > 3. No deploy access to `api.example.com`. Tell the operator: a TXT record
 >    named `_lightning-enable.api.example.com` (enter `_lightning-enable.api`
 >    if the provider appends `example.com`) with the token as its value, or the

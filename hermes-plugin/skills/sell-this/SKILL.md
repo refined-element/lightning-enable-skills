@@ -30,6 +30,9 @@ resource on an account you already have.
 - **Lightning Enable MCP** 2.x with `LIGHTNING_ENABLE_API_KEY` set (the Free
   Producer Sandbox or an Agentic Commerce plan) — the `l402_producer` tool
   requires it. This skill uses its `create` and `verify` actions.
+  On Hermes, use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`; do not install, add, or upgrade a
+  separate copy.
 - A resource to sell and a price the user sets.
 
 Argument names below are the Python server's `snake_case`. The .NET server takes
@@ -50,8 +53,9 @@ these are the 402 challenge you present to the buyer:
 > *"402 Payment Required — pay this invoice, then send back the token
 > `<macaroon>:<preimage>`."*
 
-Share the invoice + macaroon with the buyer (paste them, or hand them to the
-requesting agent).
+Share the invoice + macaroon with the buyer (in your reply, or hand them to
+the requesting agent). Before payment they are a public challenge, not a
+secret.
 
 ### 2. Verify payment before delivering
 
@@ -60,6 +64,11 @@ token `macaroon:preimage`. Verify it with
 `l402_producer(action="verify", macaroon=…, preimage=…)`:
 - `macaroon` — the base64 macaroon from the token.
 - `preimage` — the hex preimage from the token.
+
+The token is the buyer's proof of payment for this one resource, not a wallet
+credential, so it comes to you by design. Use it only for the `verify` call:
+never repeat it, log it, or write it to a file. Never ask a buyer for a wallet
+credential of any kind.
 
 **Only deliver the resource if the result says `valid: true`.** A result with
 `success: true` and `valid: false` means the call worked and the payment did

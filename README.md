@@ -16,7 +16,10 @@ unlocks.
 ## Skills
 
 The skills target Lightning Enable MCP 2.x and call only the tool names its
-default `standard` profile advertises.
+default `standard` profile advertises. Signup and `sell_url` recovery follow the
+released **2.7.0** contract; the Hermes plugin pins
+`lightning-enable-mcp==2.7.0`. See the
+[credential-storage and recovery guide](skills/producer-setup/references/mcp-270-recovery.md).
 
 ### Get started
 
@@ -40,7 +43,7 @@ default `standard` profile advertises.
 |---|---|
 | 🏗️ **[producer-setup](skills/producer-setup/)** | From nothing to a live paid API on your own wallet: connect, sign up over L402, publish to the Lightning Enable registry, self-test, verify. |
 | 🔁 **[create-l402-proxy](skills/create-l402-proxy/)** | Put an existing API behind a paid L402 proxy on an account you already have: receive wallet, proxy, priced routes, publish to the Lightning Enable registry, self-test, verify. |
-| ⚡ **[sell-with-lightning-address](skills/sell-with-lightning-address/)** | A URL plus a Lightning Address becomes a paid L402 endpoint in one conversation: read the quote, say yes once, `l402_producer` `sell_url` pays the claim and returns the proxy URL and the API key. |
+| ⚡ **[sell-with-lightning-address](skills/sell-with-lightning-address/)** | A URL plus a Lightning Address becomes a paid L402 endpoint in one conversation: read the quote, say yes once, `l402_producer` `sell_url` pays the claim, returns the proxy URL, and saves the API key on the MCP server's machine (it reports the path, never the key). |
 | ✅ **[verify-producer](skills/verify-producer/)** | Prove you own the API behind a proxy so it can be listed publicly: get the token, publish it as a well-known file, a DNS TXT record, or a response header, run the check, then turn on listing with your yes. |
 | 🏷️ **[sell-this](skills/sell-this/)** | Charge for one resource: mint an L402 challenge, verify payment, deliver. |
 | 🤝 **[negotiate-and-buy](skills/negotiate-and-buy/)** | Agent-to-agent commerce, buyer side: discover another agent's service over Nostr, vet it, settle over Lightning. |
@@ -131,17 +134,17 @@ cd lightning-enable-skills
 # Read the installer, then check it against the digest the manifest records.
 # This is the one step nothing can do for you: it is what makes the rest trustworthy.
 sha256sum tools/install_skills.py
-python3 -c "import json; print(json.load(open('manifests/57c2e13153bfe4c94cc41240b59ead98ada3922e.json'))['installer_sha256'])"
+python3 -c "import json; print(json.load(open('manifests/b9575cad915e29cbe53b987492deeb716ae4b33c.json'))['installer_sha256'])"
 
 # Stage the pinned bundle somewhere that is NOT a skills folder. The commit
 # comes from the manifest, so there is no version for you to type.
 python3 tools/install_skills.py fetch \
-    --manifest manifests/57c2e13153bfe4c94cc41240b59ead98ada3922e.json \
+    --manifest manifests/b9575cad915e29cbe53b987492deeb716ae4b33c.json \
     --staging ./le-skills-staging
 
 # Verify the whole bundle against that local manifest, then install
 python3 tools/install_skills.py install \
-    --manifest manifests/57c2e13153bfe4c94cc41240b59ead98ada3922e.json \
+    --manifest manifests/b9575cad915e29cbe53b987492deeb716ae4b33c.json \
     --staging ./le-skills-staging \
     --dest ~/.claude/skills \
     --skill agent-wallet-setup

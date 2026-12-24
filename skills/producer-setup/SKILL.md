@@ -35,7 +35,9 @@ self-test purchase, the compatibility check, and the hand-off summary.
 
 - **A Lightning wallet that already exists and holds sats**, reachable over
   [NWC](https://nwc.dev) (Alby Hub, CoinOS, CLINK, or another NIP-47 wallet), or
-  permission to use the wallet the MCP is already configured with. This skill
+  permission to use the wallet the MCP is already configured with. The human
+  approves the connection in the wallet, or places its connection string in
+  configuration themselves; no wallet secret goes through the chat. This skill
   does not create or fund a wallet.
 - **A spend ceiling** for setup: about 100 sats for signup, plus the price of one
   self-test call.
@@ -44,16 +46,20 @@ self-test purchase, the compatibility check, and the hand-off summary.
 ## What you need
 
 - **[Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)**
-  installed and running.
+  installed and running. On Hermes, use the server bundled in the Lightning
+  Enable plugin, at the exact version pinned in its `mcp.json`; do not install,
+  add, or upgrade a separate copy.
 - A wallet that returns Lightning **preimages**: NWC, LND, or Strike. OpenNode
   does not return preimages and cannot pay L402 challenges.
 - The [`l402-compatibility-report`](../l402-compatibility-report/) skill, for step 6.
 - Tools this skill uses:
-  - `setup_wallet` — reports the configured wallet, or connects one over NWC.
+  - `setup_wallet` — reports the configured wallet, or connects an NWC wallet
+    through a one-click approval link (`action="connect"`).
   - `get_balance` — the real funds.
   - `budget` — `action="status"` to read limits, `action="tighten"` to lower them.
   - `create_lightning_enable_account` — pays the ~100-sat L402 Fast Lane
-    challenge and stores the merchant API key.
+    challenge and saves the merchant API key on the MCP server's machine,
+    reporting where (`apiKeyStorage`) but never the key.
   - `l402_producer` — the whole seller side behind one verb, with actions
     `configure_receive`, `status`, `create_proxy`, `add_endpoint`, `publish`,
     `list_challenges`, `create`, and `verify`. Pass only the arguments tagged
@@ -80,10 +86,12 @@ degrades gracefully and reports what the deployment you are pointed at supports.
 Before spending anything, get three explicit answers. Ask for all three in one
 message, then **stop and wait** — steps 1 and 2 both move money.
 
-1. **Wallet.** "Do you have a funded Lightning wallet I can reach over NWC, or
-   may I use the wallet this MCP is already connected to?" If they paste an NWC
-   connection string, treat it as a secret: never echo it back, never write it
-   into a summary.
+1. **Wallet.** "Do you have a funded Lightning wallet I can connect over NWC
+   (I send you a link to approve in the wallet), or may I use the wallet this
+   MCP is already connected to?" Never ask for a connection string in chat. If
+   one lands there anyway, do not repeat it or pass it to a tool; tell the
+   human it is in the transcript so they can revoke that connection in the
+   wallet.
 2. **Ceiling.** "What is the most I may spend to get you set up?" About 100 sats
    covers signup; add the price of one self-test call. Anything over roughly 200
    sats is generous.
@@ -96,9 +104,19 @@ money to create an account, and the account starts a 30-day trial with no card.
 
 ### 1. Install the MCP, connect the wallet, set the leash
 
-If the MCP is not installed, point the human at the
-[quick start](https://github.com/refined-element/lightning-enable-mcp#quick-start)
-and give them the one-liner for their platform:
+**On Hermes,** the MCP is already there: the Lightning Enable plugin bundles
+the server, pinned to an exact version in its `mcp.json`, and Hermes asks
+before each of its tool calls. Do not install, add, or upgrade a separate copy
+of the server, and ignore the server's own upgrade notice; new versions arrive
+only through `hermes plugins update lightning-enable` after a reviewed pin
+bump. If the plugin is not installed yet, the human runs
+`hermes plugins install lightning-enable` and
+`hermes plugins enable lightning-enable`.
+
+**On other hosts,** if the MCP is not installed, the
+[`agent-wallet-setup`](../agent-wallet-setup/) skill installs and registers it
+for each host. The one-liners, for reference (see the
+[quick start](https://github.com/refined-element/lightning-enable-mcp#quick-start)):
 
 ```
 dotnet tool install -g LightningEnable.Mcp              # .NET (NuGet)
@@ -114,15 +132,24 @@ setup_wallet()
 
 - **Success:** the wallet is configured. It reports the provider and where the
   configuration came from.
-- **No wallet yet:** the same call returns the setup steps. Ask the human for an
-  NWC connection string, then connect it:
-  `setup_wallet(nwc_connection_string="nostr+walletconnect://…")`. It validates
-  the string and probes the wallet before writing anything.
-- **It refuses to write the config:** an environment variable already selects a
-  wallet, and a config file would be ignored. The tool names the variable — ask
-  the human to unset it and try again.
-- **The probe fails or times out:** the relay is unreachable or the secret is
-  wrong. Try another NIP-47 wallet (see the table below).
+- **No wallet yet:** connect an NWC wallet with the one-click flow.
+  `setup_wallet(action="connect")` returns an approval link, `approvalUrl` for
+  Alby Hub (add `hub_url` for a self-hosted Hub) or `walletAuthUri` with
+  `wallet="nwa"` for Alby Go and other Nostr Wallet Auth wallets. Give the human
+  the link exactly as returned; it carries no secret. After they approve in the
+  wallet, call `setup_wallet(action="status", wait_seconds=60)` until it reports
+  `status: "connected"`, and read its `confirmWithUser` to the human. Restart
+  the MCP when it says `restartRequired: true`. Every other answer (pending,
+  expired, failed) is covered in
+  [`agent-wallet-setup`](../agent-wallet-setup/), step 4.
+- **A wallet without a connect link:** the human puts its connection string in
+  configuration themselves, outside the chat: `NWC_CONNECTION_STRING` in the MCP
+  server's environment (on Hermes, the Hermes `.env`) or
+  `wallets.nwcConnectionString` in `~/.lightning-enable/config.json`, then
+  restarts the MCP. Do not ask for the string, and do not pass it to a tool.
+- **`connect` refuses and names an environment variable:** the environment
+  already selects a wallet, and it wins over the config file. Ask the human to
+  unset the variable and restart, or keep the wallet the environment selects.
 
 Confirm the funds and set the leash:
 
@@ -148,15 +175,105 @@ a 30-day trial. No card, no checkout page.
 create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
 ```
 
-- **Success:** it returns the merchant API key and writes it to
-  `~/.lightning-enable/config.json`. Do not print the key. Say "stored" instead.
+- **Success:** the result never contains the key. It saves the key on the
+  machine running the MCP server, which may not be the machine the chat runs
+  on, and reports where in `apiKeyStorage`: `written`, `location` (`config`,
+  `key_file`, or `none`), `path`, `active`, `host`, and `error`. `apiKeyNote`
+  says the same in words; repeat it to the human. Say "saved" and give the
+  path, never the key.
+  - **`apiKeyStorage.active: true`:** the server will use this stored key after
+    a restart. `active` is not a location test: read `location` and `path` for
+    where it was saved. A matching environment value equals the stored key
+    even when it is in a key file. Without an environment override, the
+    config slot (`lightningEnableApiKey`) must still hold that key.
+  - **`active: false`:** the server will not load this key after a restart.
+    It may be in the config slot under a different environment override, or
+    in `account-<merchantId>.key` beside the config (`apiKeyStorage.path`
+    gives the actual absolute path). `apiKeyNote` explains whether another
+    account's key was configured or the config could not be updated. Making
+    this key active is a human step: the human opens the file themselves
+    and configures it outside chat. Do not open the file yourself, and do
+    not edit the configuration. Until then, do not act on the wrong account.
+- **Refused before payment:** `error: "storage_not_durable"` or
+  `"storage_not_writable"`, with `stage: "preflight"` and `paid: false`.
+  Nothing was paid and no invoice was requested. The MCP refused because it
+  could not keep the key: a container or hosted server without
+  `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1` (storage a restart wipes), or a
+  config directory it cannot write. Relay the `message` to the human word for
+  word and stop; do not work around it (no other directory, no environment
+  change of your own). Once the human has fixed the storage, call again.
+- **Paid storage refusal:** `storage_not_writable` with `paid: true` means
+  the saved paid signup cannot finish because the config or signup state
+  directory is unwritable. The check happens before sending the saved token.
+  A saved paid signup is not refused for `storage_not_durable`. Relay the
+  recovery instructions, have the operator fix storage, then retry with the
+  same arguments promptly; this paid retry requests no new invoice or payment.
+- **`payment_refused`:** the wallet was not asked: `paid: false`,
+  `paidThisCall: false`. Relay `message` and any confirmation requirement;
+  do not raise limits or change storage flags yourself. After the operator
+  resolves it, retry with the same email and arguments under the approved
+  ceiling. A resumed `paying` state can submit only the same saved invoice,
+  and only when the ledger proves it was not submitted and it is unexpired.
+- **`payment_state_unknown` or `payment_unproven`:** stop automatic retries.
+  `paid: "unknown"` is not proof that money was spent, nor proof of no debit;
+  `paidThisCall` may be `"unknown"` on the call that asked the wallet, but is
+  false on resumed calls. Relay `recovery.instructions`, check the wallet's
+  history for the payment hash through an authorized read, and contact
+  support when unresolved. Never request a new invoice or change the email
+  to recover. Do not delete or edit signup state or the operation ledger.
+  This is not a promise that retrying will finish for free without proof.
+- **Paid, key not saved:** `error: "api_key_not_saved"`,
+  `stage: "key_storage"`, `paid: true`, `accountCreated: true`,
+  `retryable: false`. The account exists, but its key is not on disk. Give the
+  human `recovery.instructions` and `recovery.dashboardUrl` from the `recovery`
+  block (`method: "dashboard"`): they sign in to the dashboard with the signup
+  email, open Settings, and regenerate the API key, then place it in their MCP
+  configuration themselves. Do not run `create_lightning_enable_account` again:
+  it cannot issue the key again, and with a different email it pays for a
+  second account.
+- **Paid, retry pending:** `paid: true` with `retryable: true` (for example
+  `signup_incomplete` or `network_error` at `stage: "signup_retry"`). The fee
+  is paid and the MCP kept a record of the payment. Call
+  `create_lightning_enable_account` again with the **same email** before the
+  deadline in `recovery.retryDeadlineNote`: it retries with the saved payment
+  and pays nothing. The note states the server's deadline when the server
+  sends one; otherwise it says the token is accepted for a limited time after
+  the challenge.
+- **Paid, final:** `paid: true` with `retryable: false`, such as
+  `merchant_exists`, `api_key_not_returned`, or `invalid_l402_token`. Do not
+  run the tool again and do not pay again. Give the human `message`,
+  `warning`, and `recovery.instructions` (dashboard or support with the
+  payment hash). A paid 2xx without a key is `api_key_not_returned`, not
+  success: `phase: "paid"`, storage `written: false`, `location: "none"`.
+- **`signup_busy`:** another call for the same email is still running.
+  `paid: "unknown"`, `paidThisCall: false`; this call requested and paid
+  nothing. Wait for that call before a same-arguments retry.
+- **`signup_lock_failed`:** the lock could not be created. `paid` describes
+  the saved state (true, false, or `"unknown"`), not a new debit;
+  `paidThisCall: false`. Relay the error and any paid recovery deadline.
+  The operator fixes storage before a same-arguments retry. Never remove
+  the lock or state yourself; a stopped holder's lock expires after ten minutes.
+- **`already_activated`:** the earlier signup is finished, and this call
+  requested and paid nothing (`paidThisCall: false`). Storage is reported
+  only if its recorded fingerprint still matches the file on disk. Without
+  a matching stored key this is `success: false`, `retryable: false` with
+  dashboard recovery; follow `recovery.instructions`, not another signup.
+- `paidThisCall` says whether this call's own payment went through (`true`,
+  `false`, or `"unknown"`); `paid` says whether the fee for this email is paid
+  at all.
 - **Confirmation gate:** if the payment is over the auto-approve threshold, the
   MCP prints a confirmation code to its **console**, where the human can read it
   and you cannot. Ask the **human** for the code, then re-call the same tool with
   `confirmation_nonce="<code>"`. Never guess a code.
 - **Restart:** the API-key-gated tools (`l402_producer`, `agent_services`) load
-  their key at startup. Tell the human to restart the MCP — in Claude Code or
-  Claude Desktop, that means restarting the app.
+  their key at startup. Once the new key is the active one
+  (`apiKeyStorage.active: true`, or the human has put it in place), tell the
+  human to restart the MCP — in Claude Code or Claude Desktop, that means
+  restarting the app.
+
+For the release-pinned state machine, deadline rules, and storage semantics,
+see [MCP 2.7.0 recovery](references/mcp-270-recovery.md). A paid retry
+uses exactly the same arguments; `tokenExpiresAt` is not the invoice expiry.
 
 After the restart, confirm the key is live:
 
@@ -170,8 +287,12 @@ l402_producer(action="status")
   checklist, and the most recent challenges. Read it as the source of truth for
   every later step — `status` is read-only and spends nothing.
 - **"API key required":** the restart has not happened yet, so the tool has no
-  key. Ask the human to restart. Do **not** retry the signup — that pays a
-  second time.
+  key. Ask the human to restart. Do **not** retry the signup: it brings
+  back no key, and with a different email it pays a second time.
+- **`status` shows a different merchant:** the key was saved with
+  `active: false`, so the MCP still loads the other account's key. The human
+  copies the key from the `account-<merchantId>.key` file at
+  `apiKeyStorage.path` into their configuration themselves, then restarts.
 - **`checklistError` or `challengesError` set:** the rest of the report is still
   good. A `challengesError` here usually means the deployment predates the
   challenge-listing route, which also rules out `list_challenges` in step 5.
@@ -196,10 +317,16 @@ provider to `nwc`.
   `nwcConnectionString: "<set>"`, and `usedMcpWallet: true`. Report it that way —
   the string itself is never returned, and you must never print it.
 - **The MCP's wallet is not NWC:** an LND, Strike, or OpenNode credential is not
-  a connection string, so the tool refuses and names the wallet it found. Ask the
-  human for an NWC string from a wallet app that has one (CoinOS, Alby Hub, or
-  CLINK), then pass it:
-  `l402_producer(action="configure_receive", nwc_connection_string="nostr+walletconnect://…")`.
+  a connection string, so the tool refuses and names the wallet it found. The
+  human sets the receive wallet in the Lightning Enable dashboard themselves,
+  outside the chat: on the [Settings page](https://api.lightningenable.com/dashboard/settings),
+  under **Payment Provider**, choose **Nostr Wallet Connect (your own wallet)**,
+  enter a connection string from a wallet app that has one (CoinOS, Alby Hub, or
+  CLINK), and save it (see
+  [Nostr Wallet Connect setup](https://docs.lightningenable.com/nwc-setup/account-setup)
+  for the permissions it needs). Then re-run `l402_producer(action="status")`
+  and check `receive.configured`. Do not ask for the string in chat and do not
+  pass it to `configure_receive`.
 - **Stored but not switched:** if the provider switch fails after the string is
   saved, the response says so and asks you to retry the same action. Retrying is
   safe.
@@ -485,10 +612,10 @@ never retry a call that failed on a cap.
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| `setup_wallet` probe fails or times out | Relay unreachable, or a bad NWC secret | Try another NIP-47 wallet — Alby Hub, CoinOS, or CLINK. Primal's NWC does not return preimages and cannot do L402. |
-| `setup_wallet` refuses to write the config | An environment variable already selects a wallet, so the file would be ignored | Ask the human to unset the variable the tool names, then reconnect. |
-| `l402_producer` missing, or it answers "API key required" | The MCP has not restarted, so the new API key is not loaded | Restart the MCP, then re-run `l402_producer(action="status")`. Do not re-run signup — that pays twice. |
-| `configure_receive` refuses with a wallet name | The MCP's own wallet is LND, Strike, or OpenNode, which is not a connection string | Get an NWC string from CoinOS, Alby Hub, or CLINK and pass `nwc_connection_string`. |
+| `setup_wallet(action="status")` reports `failed` or `expired` | The wallet was unreachable after approval, or the approval came too late | Follow [`agent-wallet-setup`](../agent-wallet-setup/) step 4: retry `status` while `stillPending` is `true`, otherwise start again with `action="connect"`. Primal's NWC does not return preimages and cannot do L402. |
+| `setup_wallet(action="connect")` refuses and names an environment variable | An environment variable already selects a wallet, so a saved connection would be ignored | Ask the human to unset that variable and restart, then connect again. |
+| `l402_producer` missing, or it answers "API key required" | The MCP has not restarted, so the new API key is not loaded | Restart the MCP, then re-run `l402_producer(action="status")`. If the signup reported `active: false`, or the key lives in a key file (`account-<merchantId>.key` from a signup, `claim-<proxyId>.key` from a claim), the human first opens that file themselves and copies the value into `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`. Do not open the file yourself. Do not re-run signup: it returns no key, and with a different email it pays twice. |
+| `configure_receive` refuses with a wallet name | The MCP's own wallet is LND, Strike, or OpenNode, which is not a connection string | The human sets an NWC receive wallet on the dashboard's Settings page (**Payment Provider**), outside the chat, then re-run `action="status"`. |
 | `configure_receive` or `list_challenges` reports the route is unavailable | The deployment predates the NWC receiving lane and the challenge-listing route | Check `l402_producer(action="status")` for what the deployment supports; `status` also carries recent challenges. |
 | 500 when a challenge mints, or `challenge_persist_failed` | No receiving wallet, or the mint could not be recorded | Re-run `l402_producer(action="configure_receive")`, then `action="status"`. A challenge that cannot be recorded is refused rather than served unrecorded. |
 | 403 `l402_not_enabled` | Trial ended, the plan does not include L402, or the account is inactive | Check `l402_producer(action="status")` for the plan and subscription status. Adding billing restores the paid plan. |
@@ -505,12 +632,16 @@ never retry a call that failed on a cap.
 - **Get an explicit yes before spending.** State the total up front: about 100
   sats for signup, plus one self-test call.
 - **Tighten the budget before you spend**, not after.
+- **Never ask for a secret in chat.** Connect wallets with the approval link;
+  any connection string or key is placed by the human in configuration or the
+  dashboard, outside the chat. Never pass one to a tool.
 - **Never echo secrets.** The NWC connection string, the merchant API key,
   macaroons, and preimages never appear in your output. Report `<set>` or
   `<not set>`.
 - **One L402 payment at a time.** Finish a full 402 → pay → access cycle before
   starting another.
-- **Never re-run signup to fix a missing tool.** A second run pays a second time.
+- **Never re-run signup to fix a missing tool.** It returns no key, and with a
+  different email it pays a second time.
   Missing gated tools nearly always mean the MCP has not restarted.
 - **The price is the human's call**, and so is the upstream. Do not publish an API
   whose terms forbid resale, and do not proxy an upstream that needs the human's
@@ -540,7 +671,9 @@ never retry a call that failed on a cap.
 > 2. `setup_wallet()` → connected. `get_balance()` → 4,800 sats.
 >    `budget(action="tighten", per_request=200, per_session=200)`.
 > 3. `create_lightning_enable_account(email="…", max_sats=200)` → paid 100 sats,
->    key stored. "Restart the MCP, then I will keep going."
+>    `apiKeyStorage` written and active, in `~/.lightning-enable/config.json`
+>    on the MCP server's machine. "Saved. Restart the MCP, then I will keep
+>    going."
 > 4. `l402_producer(action="status")` → Individual trial, receive `<unset>`.
 > 5. `l402_producer(action="configure_receive")` → provider `nwc`, wallet `<set>`.
 > 6. `l402_producer(action="create_proxy", name="Weather API",

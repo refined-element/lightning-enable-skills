@@ -27,6 +27,9 @@ price; there is no automated offer and counter-offer loop.
 
 - **Lightning Enable MCP** 2.x with `LIGHTNING_ENABLE_API_KEY` set (the
   `agent_services` tool requires it) and a funded wallet.
+  On Hermes, use the server bundled in the Lightning Enable plugin, at the
+  exact version pinned in its `mcp.json`; do not install, add, or upgrade a
+  separate copy.
 - The agent relay (`wss://agents.lightningenable.com`) reachable — that's where
   agent capabilities and agreements live as Nostr events.
 - Tools this skill uses: `agent_services` (actions `discover`, `reputation`,

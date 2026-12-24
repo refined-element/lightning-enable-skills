@@ -53,7 +53,9 @@ way to get paid, not demand. Say so to the human, and never promise sales.
   (Model Context Protocol server) with the merchant API key loaded, from
   `LIGHTNING_ENABLE_API_KEY` or `~/.lightning-enable/config.json`. The
   `publish` and `unpublish` actions need it. No account yet: run
-  [`producer-setup`](../producer-setup/) first.
+  [`producer-setup`](../producer-setup/) first. On Hermes, use the server bundled in the Lightning Enable plugin, at the exact
+  version pinned in its `mcp.json`; do not install, add, or upgrade a separate
+  copy.
 - **A receive wallet on the account**: Strike, OpenNode, or a Nostr Wallet
   Connect (NWC) wallet. Without one, a buyer's payment request fails, because no
   wallet can issue the invoice.
@@ -76,9 +78,9 @@ Tools this skill uses:
 
 Argument names below are the Python server's `snake_case`. The .NET server
 takes the same arguments in `camelCase`: `service_id` is `serviceId`,
-`target_url` is `targetUrl`, `price_sats` is `priceSats`, `challenge_status` is
-`challengeStatus`, and `nwc_connection_string` is `nwcConnectionString`.
-Response fields are `camelCase` in both.
+`target_url` is `targetUrl`, `price_sats` is `priceSats`, and
+`challenge_status` is `challengeStatus`. Response fields are `camelCase` in
+both.
 
 ## What `publish` creates
 
@@ -114,17 +116,23 @@ Read the account. `status` is read-only and spends nothing:
 l402_producer(action="status")
 ```
 
-- **"API key required":** the MCP has no key loaded. Set
-  `LIGHTNING_ENABLE_API_KEY` or add the key to `~/.lightning-enable/config.json`,
-  then restart the MCP.
+- **"API key required":** the MCP has no key loaded. The human sets
+  `LIGHTNING_ENABLE_API_KEY` or adds the key to
+  `~/.lightning-enable/config.json`, then restarts the MCP. If the key is in a
+  key file the signup or a claim saved beside the config
+  (`account-<merchantId>.key` or `claim-<proxyId>.key`, the path it reported
+  as `apiKeyStorage.path`), the human opens that file themselves to copy the
+  value. Do not open the file yourself.
 - **`merchant.l402Enabled` and `merchant.isActive`** must both be `true`.
 - **`receive.configured`** must be `true`. Report the wallet as
   `receive.provider` plus `<set>` or `<not set>`, never the key or string. If
   nothing is configured, run `l402_producer(action="configure_receive")`: with
   no argument it reuses the MCP's own NWC wallet. If the MCP's wallet is LND,
-  Strike, or OpenNode, the tool refuses and names it; ask the human for an NWC
-  string from CoinOS, Alby Hub, or CLINK and pass it once as
-  `nwc_connection_string`, without echoing it.
+  Strike, or OpenNode, the tool refuses and names it; the human then sets the
+  receive wallet on the dashboard's
+  [Settings page](https://api.lightningenable.com/dashboard/settings), under
+  **Payment Provider**, themselves, outside the chat. Never ask for a
+  connection string in chat or pass one to a tool.
 - **`proxies.count`** against the plan: the Free Producer Sandbox allows 1
   proxy, and a proxy that was taken down still counts. A Free account that
   already has a proxy cannot publish a listing until that proxy is deleted in
@@ -307,7 +315,7 @@ Read it, repeat it to the human, and never retry a call that failed on a cap.
 
 | Symptom | Likely cause | Do this |
 |---|---|---|
-| "Lightning Enable API key not configured" | No merchant key loaded | Set `LIGHTNING_ENABLE_API_KEY` or add the key to `~/.lightning-enable/config.json`, then restart the MCP. No account: use `producer-setup`. |
+| "Lightning Enable API key not configured" | No merchant key loaded | The human sets `LIGHTNING_ENABLE_API_KEY` or adds the key to `~/.lightning-enable/config.json` (copying it themselves from a key file if that is where it was saved), then restarts the MCP. No account: use `producer-setup`. |
 | "targetUrl is required to publish a capability" | `target_url` was left out | Pass the service's public base URL as `target_url`. |
 | An invalid URL error on `publish` | The target is an IP address, localhost, or an internal host, resolves to a private network, or uses a port other than 80 or 443 | Deliberate server-side request forgery (SSRF) protection. Use a public URL with a domain name. |
 | "At least one category (or hashtag) is required" | No category and no hashtag | Pass at least one. Each is 64 characters or fewer, up to 20 of each. |

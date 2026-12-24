@@ -17,10 +17,13 @@ Enable account is involved: paying L402 APIs needs only a wallet.
   Hermes each register an MCP server differently. The skill picks the right
   command or config file, and the right install path for the runtime you have
   (.NET, Python, or Docker).
-- **Secrets stay out of the chat.** The agent never echoes a wallet credential.
-  Strike keys and LND macaroons go into the host's config by your hand; an NWC
-  connection string can go either through `setup_wallet` once or straight into
-  the config file.
+- **Secrets stay out of the chat.** The agent never asks for a wallet
+  credential and never echoes one. An NWC wallet connects through a one-click
+  approval link (`setup_wallet` with `action="connect"`): you approve it in
+  your wallet, and the connection's secret is made and saved on the server's
+  machine. A wallet without a connect link, a Strike key, or an LND macaroon
+  goes into the host's configuration or environment by your own hand
+  (`NWC_CONNECTION_STRING`, `STRIKE_API_KEY`, `LND_MACAROON_HEX`).
 - **Two budget layers, explained.** Your hard limits in
   `~/.lightning-enable/config.json`, which the agent can't raise, and a runtime
   cap the agent can only lower.
@@ -36,14 +39,18 @@ Enable account is involved: paying L402 APIs needs only a wallet.
    `claude_desktop_config.json` entry or the MCPB bundle, `.cursor/mcp.json`,
    the host's MCP config for Codex CLI, or, on Hermes, the Lightning Enable
    plugin, which bundles the server at a pinned version.
-3. **Install** with `dotnet tool install -g LightningEnable.Mcp`,
+3. **Install.** On Hermes, the Lightning Enable plugin bundles the server,
+   pinned to an exact version, so there is nothing to install beyond the
+   plugin and [`uv`](https://docs.astral.sh/uv/): do not install, add, or
+   upgrade a separate copy of the server, and take upgrades only through the
+   plugin's pin. Other hosts install with
+   `dotnet tool install -g LightningEnable.Mcp`,
    `pip install lightning-enable-mcp`, `uvx lightning-enable-mcp`, or the
-   Docker image. On Hermes, nothing to install beyond the plugin and
-   [`uv`](https://docs.astral.sh/uv/): no separate copy of the server, and no
-   upgrades outside the plugin's pin.
+   Docker image.
 4. **Register, restart, verify** that the tools appear (`/mcp` in Claude Code).
-5. **Connect the wallet** with `setup_wallet`: report first, then connect an NWC
-   string, or have you set a Strike or LND credential in the environment.
+5. **Connect the wallet** with `setup_wallet`: report first, then hand you an
+   approval link for an NWC wallet, or have you set a connection string, a
+   Strike key, or an LND credential in your own configuration.
 6. **Set the leash:** `get_balance`, `budget action=status`, then
    `budget action=tighten` to your ceiling.
 7. **Prove it:** `test_l402_payment`, about 1 sat.

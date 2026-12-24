@@ -113,7 +113,7 @@ REQUIRED_SECTIONS = (
     "## Flow",
     "### 1. Read the quote",
     "### 3. Claim with `sell_url`",
-    "### 4. Store the API key",
+    "### 4. Where the API key was saved",
     "## Check status later",
     "## Fallback without `sell_url`",
     "## Errors",
@@ -280,7 +280,7 @@ def test_no_stale_verification_wording(path: Path):
 # --------------------------------------------------------------------------- #
 
 def test_key_rotation_is_handled_in_the_main_path():
-    store = flat(section("### 4. Store the API key"))
+    store = flat(section("### 4. Where the API key was saved"))
     assert "**`keyRotated: true`:**" in store
     assert "every earlier key for this account stopped working" in store
     assert "any key stored earlier for this claim is dead and should be replaced" in store
@@ -305,14 +305,24 @@ def test_skill_never_says_the_key_is_shown_only_once():
 def test_the_operator_decides_which_key_the_mcp_loads():
     # The agent used to move a rotated key into config.json itself. Skills no
     # longer read or write the MCP's credential config: the operator does.
+    # sell_url reports `apiKeyStorage.active: false` when the key went to a key
+    # file; making it the active key is the operator's step.
     text = flat(read(SKILL))
-    assert "the operator decides whether to make the new key the one the MCP server loads" in text
+    assert "making it the key the MCP server loads is the operator's step" in text
     assert "do not read or move key files yourself" in text
     assert "Do not edit the MCP server's config yourself" in text
 
 
 def test_authenticated_claim_has_no_key_to_store():
-    assert "`apiKey` is null or missing without `keyRotated`" in flat(section("### 4. Store the API key"))
+    # sell_url never returns `apiKey`, so the old "`apiKey` is null or missing"
+    # check cannot work. A replay the server answered without a key is a success
+    # only when this claim's key is already stored (nothing new was saved);
+    # otherwise it is api_key_not_returned, which has its own row.
+    store = flat(section("### 4. Where the API key was saved"))
+    assert "**A replay (`replayed: true`) after the key was already stored:**" in store
+    assert "Nothing new was saved" in store
+    assert "`api_key_not_returned`" in read(SKILL)
+    assert "`apiKey` is null or missing" not in store
 
 
 def test_files_holding_the_key_are_chmod_600():

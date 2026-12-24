@@ -419,3 +419,584 @@ def test_plugin_readme_discloses_the_shell_boundary():
     assert "separate from MCP tool approvals" in text
     assert "does not narrow what the key can do" in text
     assert "never read" in text.lower()
+
+
+# --------------------------------------------------------------------------- #
+# 4. No secret is solicited in chat, and Hermes users stay on the bundled pin
+#    (Hermes catalog review, round 2, 2026-12-22)
+# --------------------------------------------------------------------------- #
+#
+# The reviewer asked for two things on the skill side: send Hermes users to the
+# plugin's bundled, pinned server instead of unpinned installs, and stop asking
+# people for wallet connection strings in chat (use setup_wallet's approval link,
+# or the person's own NWC_CONNECTION_STRING configuration). These checks cover
+# every shipped text file -- canonical skills, the generated Hermes bundle, the
+# shared references and the plugin README -- not only the skills named in the
+# review.
+#
+# There is no Hermes build of the skills: tools/build_hermes_plugin.py copies
+# skills/ byte for byte. The one mechanism that separates the two audiences is
+# in the text itself: an "On Hermes ..." passage pointing at the bundled,
+# pinned server. So the Hermes-path rule is positional: any direction to install
+# or upgrade the server from an unpinned source must come after that passage,
+# and `hermes mcp add` (a second, unpinned server) must not appear at all.
+
+import importlib.util
+
+PLUGIN_SKILLS = REPO_ROOT / "hermes-plugin" / "skills"
+REFERENCES = REPO_ROOT / "references"
+
+
+def _load_builder():
+    spec = importlib.util.spec_from_file_location(
+        "build_hermes_plugin", REPO_ROOT / "tools" / "build_hermes_plugin.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+BUILDER = _load_builder()
+BUNDLED = BUILDER.bundled_skills()
+TEXT_SUFFIXES = {".md", ".sh", ".py", ".json", ".txt"}
+
+
+def shipped_text_files() -> list[Path]:
+    """Every text file a reader or an agent can meet: source, bundle, references."""
+    files: list[Path] = []
+    for root in (SKILLS, PLUGIN_SKILLS, REFERENCES):
+        files += [p for p in root.rglob("*") if p.is_file() and p.suffix in TEXT_SUFFIXES
+                  and "__pycache__" not in p.parts]
+    files += [PLUGIN_README, REPO_ROOT / "README.md", REPO_ROOT / "docs" / "INSTALL.md"]
+    return sorted(files)
+
+
+def hermes_path_files() -> list[Path]:
+    """The skill text Hermes users load: every bundled skill, in source and bundle."""
+    out: list[Path] = []
+    for name in BUNDLED:
+        for root in (SKILLS / name, PLUGIN_SKILLS / name):
+            out += sorted(p for p in root.rglob("*.md"))
+    return out
+
+
+def rel(path: Path) -> str:
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
+# ---- secret solicitation ------------------------------------------------- #
+
+_SECRET = (
+    r"(?:(?:nwc|nostr wallet connect)\s+(?:connection\s+)?(?:string|uri|url|secret|credential|link)"
+    r"|connection\s+string|nostr\+walletconnect|\bnwc\b"
+    r"|wallet(?:'s)?\s+(?:secret|credential|key|string|password)"
+    r"|(?:merchant\s+|lightning enable\s+|strike\s+)?api\s+key|merchant\s+key|secret\s+key"
+    r"|(?:the|your|their|its|that)\s+key\b"
+    r"|seed(?:\s+(?:phrase|words))?|mnemonic|recovery\s+phrase|private\s+key"
+    r"|macaroon|preimage|credential|\bsecret\b)"
+)
+_VERB = (
+    r"\b(?:paste|share|send|provide|give|type|enter|hand(?:\s+over)?|read\s+(?:out|back)"
+    r"|post|drop|supply|forward|copy|tell)\w*"
+)
+# Where a value goes when it is handed to the agent: the chat itself.
+_DEST = (
+    r"(?:\bchat\b|\bconversation\b|\btranscript\b|\bhere\b|\bto me\b|\bwith me\b|\bme\b"
+    r"|\bto you\b|\bwith you\b|\bso (?:that )?(?:you|i) can\b|\bto the agent\b|\bwith the agent\b)"
+)
+# "ask the human for <secret>" or "ask the operator to paste <secret>", and the
+# bare imperative "ask for <secret>". Not "Claude Desktop asks for the wallet
+# credentials in its own settings screen": the asker there is not the agent.
+_ASK = (
+    r"(?:\bask(?:s|ed|ing)?\s+(?:the\s+)?(?:human|user|operator|person|owner|them|him|her)\s+"
+    r"|(?:^|\b(?:you|then|and|to|please)\s+)ask\s+)"
+    r"(?:for\b|to\s+" + _VERB[2:] + r")[^.]{0,60}?" + _SECRET
+)
+_NEGATION = (
+    r"\b(?:never|not|don't|do not|does not|must not|without|instead of|rather than|refus\w*|no)\b"
+)
+# The person doing it with their own hands, outside the chat.
+_OUT_OF_BAND = r"\b(?:themselves|yourself|by hand)\b"
+
+
+def _sentences(text: str) -> list[str]:
+    flat = re.sub(r"[*_`>|]+", " ", text)
+    flat = " ".join(flat.split())
+    # ", or" splits "the human pastes it here, or writes it into the file by
+    # hand" so the out-of-band half cannot excuse the in-chat half.
+    return [s for s in re.split(r"(?<=[.!?;:])\s+|\s+-\s+|,\s+or\s+", flat) if s]
+
+
+def solicitations(text: str) -> list[str]:
+    """Sentences that ask a person to put a secret into the chat.
+
+    A sentence counts when it asks someone FOR a secret ("ask the human for an
+    NWC string"), or pairs a hand-over verb with a secret and a chat
+    destination ("paste your connection string here", "send me the key"). A
+    negation ahead of the verb ("never ask the human to paste the key into
+    chat") makes it a prohibition, which is what the skills should say; a step
+    the person does themselves is not a hand-over to the agent.
+    """
+    hits = []
+    for sentence in _sentences(text):
+        low = sentence.lower()
+        if not re.search(_SECRET, low):
+            continue
+        ask = re.search(_ASK, low)
+        if ask and not re.search(_NEGATION, low[: ask.start()]):
+            hits.append(sentence)
+            continue
+        verb = re.search(_VERB, low)
+        if (
+            verb
+            and re.search(_DEST, low)
+            and not re.search(_NEGATION, low[: verb.start()])
+            and not re.search(_OUT_OF_BAND, low)
+        ):
+            hits.append(sentence)
+    return hits
+
+
+# Paraphrases a reviewer would catch, and the prohibitions the skills must keep.
+SOLICITING = [
+    "Paste your connection string here.",
+    "Share your NWC with me.",
+    "Send me the key.",
+    "Provide your wallet secret in the chat.",
+    "Ask the human for an NWC connection string, then connect it.",
+    "Ask the operator for their API key.",
+    "The human pastes the connection string once so you can pass it to setup_wallet.",
+    "Type your seed phrase here and I will import it.",
+    "Give me the macaroon and the preimage.",
+    "Please hand over your merchant key in this conversation.",
+    "Read back the nostr+walletconnect string to me.",
+]
+PROHIBITING = [
+    "Never ask the human to paste the key into chat.",
+    "Set its credential as an environment variable in your shell or secret store; do not paste it here.",
+    "No connection secret is pasted into the chat.",
+    "Never ask for the key in chat.",
+    "The operator sets it for this shell (never pasted into chat).",
+    "Ask the human for the code, then re-call the tool with confirmation_nonce.",
+    "Tell the human it is in the transcript so they can revoke it.",
+    "The human enters the string in the dashboard themselves.",
+    "Claude Desktop asks for the wallet credentials in its own settings screen.",
+    "OpenNode can't pay L402, so ask the human to connect an NWC, Strike, or LND wallet.",
+    "Give the human the command to run themselves, so the key never passes through the transcript.",
+    "Open the file at the reported location yourself and copy the key into your app setting.",
+]
+
+# Deliberate exceptions, each with the reason it is not a wallet secret.
+ALLOWED_SOLICITATIONS = {
+    # sell-this is a chat seller: the L402 token a buyer presents is the
+    # protocol's proof of payment for this one resource, which the seller
+    # verifies with l402_producer(action="verify"). It is not the buyer's wallet
+    # credential and grants nothing beyond the resource just bought.
+    ("sell-this/SKILL.md", "send me <macaroon :<preimage"),
+}
+
+
+def _allowed(path: Path, sentence: str) -> bool:
+    posix = path.as_posix()
+    return any(posix.endswith(f) and frag in sentence for f, frag in ALLOWED_SOLICITATIONS)
+
+
+@pytest.mark.parametrize("sentence", SOLICITING)
+def test_the_detector_catches_paraphrased_solicitation(sentence: str):
+    assert solicitations(sentence), sentence
+
+
+@pytest.mark.parametrize("sentence", PROHIBITING)
+def test_the_detector_leaves_prohibitions_alone(sentence: str):
+    assert not solicitations(sentence), sentence
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_no_shipped_text_solicits_a_secret_in_chat(path: Path):
+    hits = [s for s in solicitations(read(path)) if not _allowed(path, s)]
+    assert not hits, f"{rel(path)} asks for a secret in chat: {hits}"
+
+
+# A tool argument the agent fills with a connection string is the same leak: the
+# value had to come from the chat. setup_wallet and configure_receive keep the
+# argument for directly configured clients; no skill tells an agent to use it.
+_STRING_ARGUMENT = re.compile(
+    r"nwc_connection_string\s*=|nwcConnectionString\s*[=:]\s*[\"'](?!<(?:set|unset|not set)>)"
+    r"|\bpass\w*\b[^.]{0,60}\bnwc_?connection_?string\b",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_no_skill_passes_a_connection_string_as_a_tool_argument(path: Path):
+    text = " ".join(read(path).split())
+    found = [m.group(0) for m in _STRING_ARGUMENT.finditer(text)]
+    assert not found, f"{rel(path)} routes a connection string through a tool argument: {found}"
+
+
+# Prose (not only commands) must not send the agent into a credential file.
+_READ_A_SECRET_FILE = re.compile(
+    r"\b(?:read|open|cat|print|show|display|copy|recover|retrieve|look in|hand off from)\b"
+    r"[^.;:]{0,80}?(?:config\.json|claim-<?[^\s`]*\.key|response\.json(?!\s*\(\s*\))|key file)",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_no_skill_sends_the_agent_into_a_credential_file(path: Path):
+    hits = []
+    # Fenced code is covered by test_no_skill_command_reads_a_key_out_of_a_file.
+    prose = re.sub(r"```.*?```", " ", read(path), flags=re.DOTALL)
+    for sentence in _sentences(prose):
+        m = _READ_A_SECRET_FILE.search(sentence)
+        if not m:
+            continue
+        before = sentence[: m.start()].lower()
+        # A prohibition, or a step the person does themselves, is fine.
+        if re.search(_NEGATION, before) or re.search(r"\b(?:yourself|themselves|the human|the operator|the person)\b", sentence.lower()):
+            continue
+        if path.suffix in {".sh", ".py"}:
+            continue  # scripts are pinned by the behaviour tests above
+        hits.append(sentence)
+    assert not hits, f"{rel(path)}: {hits}"
+
+
+# ---- the wallet connection the skills recommend --------------------------- #
+
+WALLET_SKILLS = ["agent-wallet-setup", "producer-setup", "create-l402-proxy"]
+
+
+@pytest.mark.parametrize("name", WALLET_SKILLS)
+def test_wallet_setup_prefers_the_approval_link(name: str):
+    text = " ".join(read(SKILLS / name / "SKILL.md").split())
+    assert 'setup_wallet(action="connect")' in text
+    # The real result fields (setup_wallet.py: pending.link_key), never invented ones.
+    assert "approvalUrl" in text and "walletAuthUri" in text
+    assert "NWC_CONNECTION_STRING" in text, "manual setup is the person's own configuration"
+
+
+def test_wallet_setup_documents_the_whole_connect_flow():
+    text = " ".join(read(WALLET).split())
+    for needle in (
+        'setup_wallet(action="status", wait_seconds=60)',
+        'setup_wallet(action="cancel")',
+        "expiresAt", "expired", "stillPending", "confirmWithUser", "restartRequired",
+    ):
+        assert needle in text, needle
+
+
+# ---- the Hermes install path ---------------------------------------------- #
+
+_UNPINNED_INSTALL = re.compile(
+    r"pip3?\s+install\s+(?:(?:-U|--upgrade)\s+)*[\"']?lightning-enable-mcp(?!==)"
+    r"|dotnet\s+tool\s+(?:install|update)\s+(?:-g|--global)\s+LightningEnable\.Mcp(?![^\n]*--version)"
+    r"|docker\s+(?:pull|run)[^\n]*refinedelement/lightning-enable-mcp"
+    r"|uvx\s+(?:--refresh\s+)?lightning-enable-mcp(?!==)"
+    r"|\"args\":\s*\[\s*\"lightning-enable-mcp\""
+    r"|lightning-enable-mcp#quick-start",
+    re.IGNORECASE,
+)
+
+
+def hermes_guard_offset(text: str) -> int | None:
+    """Where the text first sends Hermes users to the bundled, pinned server."""
+    for m in re.finditer(r"hermes", text, re.IGNORECASE):
+        window = " ".join(text[m.start() : m.start() + 1500].split()).lower()
+        if "bundl" in window and "pinned" in window and "do not install, add, or upgrade" in window:
+            return m.start()
+    return None
+
+
+@pytest.mark.parametrize("path", hermes_path_files(), ids=rel)
+def test_unpinned_install_directions_come_after_the_hermes_branch(path: Path):
+    text = read(path)
+    first = _UNPINNED_INSTALL.search(text)
+    if not first:
+        return
+    guard = hermes_guard_offset(text)
+    assert guard is not None and guard < first.start(), (
+        f"{rel(path)} gives an unpinned server install ({first.group(0)!r}) before, or without, "
+        "telling Hermes users to use the plugin's bundled, pinned server"
+    )
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_nothing_adds_a_second_server_on_hermes(path: Path):
+    assert "hermes mcp add" not in read(path).lower()
+
+
+@pytest.mark.parametrize("name", BUNDLED)
+def test_every_skill_that_needs_the_mcp_names_the_bundled_server(name: str):
+    text = read(SKILLS / name / "SKILL.md")
+    needs = re.search(r"^## What you need\n(.*?)(?=^## )", text, re.DOTALL | re.MULTILINE)
+    section = needs.group(1) if needs else ""
+    linked = "[Lightning Enable MCP](https://github.com/refined-element/lightning-enable-mcp)" in text
+    required = "Lightning Enable MCP" in section and "is not required" not in section
+    if not (linked or required):
+        return
+    assert hermes_guard_offset(text) is not None, (
+        f"{name} requires the Lightning Enable MCP but does not tell Hermes users to use the "
+        "plugin's bundled, pinned server"
+    )
+
+
+def test_producer_setup_sends_hermes_users_to_the_bundled_server():
+    text = read(SKILLS / "producer-setup" / "SKILL.md")
+    step1 = text[text.index("### 1.") : text.index("### 2.")]
+    guard = hermes_guard_offset(step1)
+    install = _UNPINNED_INSTALL.search(step1)
+    assert guard is not None
+    assert install is None or guard < install.start()
+
+
+def test_non_hermes_setup_is_still_there():
+    """The same canonical text serves Claude Code, Desktop, Cursor and Codex users."""
+    wallet = read(WALLET)
+    for needle in (
+        "claude mcp add --transport stdio lightning-enable -- lightning-enable-mcp",
+        "dotnet tool install -g LightningEnable.Mcp",
+        "pip install lightning-enable-mcp",
+        "docker pull refinedelement/lightning-enable-mcp:latest",
+        "claude_desktop_config.json",
+        "dotnet tool update -g LightningEnable.Mcp",
+    ):
+        assert needle in wallet, needle
+    producer = read(SKILLS / "producer-setup" / "SKILL.md")
+    assert "pip install lightning-enable-mcp" in producer
+    assert "agent-wallet-setup" in producer
+
+
+def test_source_and_bundle_agree():
+    assert BUILDER.differences() == []
+
+
+# --------------------------------------------------------------------------- #
+# 5. The account tools never return the key: they store it and say where
+# --------------------------------------------------------------------------- #
+# Contract: Vault specs/mcp-credential-boundary-hermes-review.md, "Result and
+# storage contract (final, 2026-12-22)", mirrored in lightning-enable-mcp's
+# shared/credential-boundary.json. `create_lightning_enable_account` and
+# `l402_producer(action="sell_url")` drop `apiKey` from every result and report
+# `apiKeyStorage { written, location, path, active, host, error }` plus
+# `apiKeyNote`. A skill that says "it returns the key", checks an `apiKey` field
+# in an MCP result, or assumes the new key is always the one the server loads
+# would send the agent looking for a value that is no longer there, or past a
+# key file it must not open.
+
+PRODUCER = SKILLS / "producer-setup" / "SKILL.md"
+
+# Text where `apiKey` is NOT an MCP tool result, each with the reason.
+APIKEY_ALLOWED = {
+    # The raw HTTP fallback: POST /api/producer/claim still returns `apiKey` to
+    # direct callers. claim.sh keeps it in response.json (0600), prints it
+    # redacted, and the skill text there never tells the agent to open the file.
+    "skills/sell-with-lightning-address/scripts/claim.sh": "raw HTTP API, redacted",
+    "hermes-plugin/skills/sell-with-lightning-address/scripts/claim.sh": "raw HTTP API, redacted",
+    # The Express/TypeScript SDK constructor option, not a tool result.
+    "skills/l402-server-integration/SKILL.md": "SDK option",
+    "hermes-plugin/skills/l402-server-integration/SKILL.md": "SDK option",
+}
+FALLBACK_HEADING = "## Fallback without `sell_url`"
+
+
+def without_raw_api_fallback(path: Path, text: str) -> str:
+    """Drop the sell skill's curl-fallback section: it reads the raw HTTP answer."""
+    if path.name != "SKILL.md" or path.parent.name != "sell-with-lightning-address":
+        return text
+    start = text.index(FALLBACK_HEADING)
+    end = text.index("\n## ", start + len(FALLBACK_HEADING))
+    return text[:start] + text[end:]
+
+
+_RETURNS_KEY = re.compile(
+    r"\b(?:returns?|get\s+back|gets\s+back|hands?\s+back|gives?\s+(?:you|back)|comes?\s+back\s+with)\b"
+    r"[^.;]{0,120}?\b(?:merchant|lightning enable|new|the|an?)?\s*api\s+key\b",
+    re.IGNORECASE,
+)
+_KEY_NEGATION = re.compile(r"\b(?:never|not|no|without|nor|instead of)\b", re.IGNORECASE)
+_FIELD_NEGATION = re.compile(r"\bnever\b|\bno `apiKey`|\bnot\b|\bremoved\b", re.IGNORECASE)
+_APIKEY_FIELD = re.compile(r"`apiKey`|\"apiKey\"|'apiKey'|\.apiKey\b|\bapiKey\s+(?:is|field)\b")
+
+
+def _flat_sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n\s*[-|]", text) if s.strip()]
+
+
+RETURNS_KEY_CASES = [
+    "It returns the merchant API key and writes it to the config.",
+    "get back a proxy URL, a manifest URL, and a Lightning Enable API key.",
+    "The tool gives you the new API key.",
+]
+NOT_RETURNS_KEY_CASES = [
+    "It never returns the API key; it stores it and reports where.",
+    "The result has no API key, only `apiKeyStorage`.",
+]
+
+
+@pytest.mark.parametrize("sentence", RETURNS_KEY_CASES)
+def test_returns_key_detector_catches(sentence: str):
+    assert _RETURNS_KEY.search(sentence) and not _KEY_NEGATION.search(sentence)
+
+
+@pytest.mark.parametrize("sentence", NOT_RETURNS_KEY_CASES)
+def test_returns_key_detector_leaves_negations(sentence: str):
+    assert not (_RETURNS_KEY.search(sentence) and not _KEY_NEGATION.search(sentence))
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_nothing_says_an_mcp_tool_returns_the_key(path: Path):
+    if rel(path) in APIKEY_ALLOWED:
+        return
+    text = re.sub(r"\s+", " ", without_raw_api_fallback(path, read(path)))
+    bad = [s for s in re.split(r"(?<=[.!?])\s", text)
+           if _RETURNS_KEY.search(s) and not _KEY_NEGATION.search(s)]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("path", shipped_text_files(), ids=rel)
+def test_no_skill_checks_an_apikey_field_in_a_tool_result(path: Path):
+    if rel(path) in APIKEY_ALLOWED:
+        return
+    text = without_raw_api_fallback(path, read(path))
+    bad = [s for s in _flat_sentences(text)
+           if _APIKEY_FIELD.search(s) and not _FIELD_NEGATION.search(s)]
+    assert not bad, bad
+
+
+def test_the_raw_api_fallback_is_still_there_and_still_redacts():
+    """The allowlist is not a hole: the fallback reads the raw HTTP answer, redacted."""
+    sell = read(SELL)
+    assert FALLBACK_HEADING in sell
+    claim = read(CLAIM)
+    assert "redact_key()" in claim and "not shown" in claim
+    fallback = sell[sell.index(FALLBACK_HEADING):]
+    fallback = fallback[: fallback.index("\n## ", 1)]
+    assert "Do not open `response.json` yourself" in re.sub(r"\s+", " ", fallback)
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
+def _section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    level = heading.split(" ", 1)[0]
+    rest = text[start + len(heading):]
+    m = re.search(rf"\n#{{1,{len(level)}}} ", rest)
+    return text[start : start + len(heading) + (m.start() if m else len(rest))]
+
+
+STORAGE_FIELDS = ("`apiKeyStorage`", "`written`", "`location`", "`path`", "`active`", "`apiKeyNote`")
+PREFLIGHT = ("`storage_not_durable`", "`storage_not_writable`", '`stage: "preflight"`', "`paid: false`",
+             "`LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`")
+KEY_NOT_SAVED = ("`api_key_not_saved`", '`stage: "key_storage"`', "`paid: true`")
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_storage_result_and_failures_are_documented_where_the_tool_is_used(path: Path):
+    text = _flat(read(path))
+    for needle in STORAGE_FIELDS + PREFLIGHT + KEY_NOT_SAVED:
+        assert needle.strip("`") in text, needle
+    assert "on the machine running the MCP server" in text
+
+
+def test_sell_url_key_not_saved_retries_with_the_same_arguments():
+    text = _flat(read(SELL))
+    para = text[text.index("api_key_not_saved"):][:900]
+    assert "`retryable: true`" in para
+    assert "exactly the same arguments" in para
+    assert "Never pay again" in text or "never pays again" in text.lower()
+
+
+def test_signup_key_not_saved_goes_to_the_dashboard_and_never_pays_again():
+    text = _flat(read(PRODUCER))
+    para = text[text.index("api_key_not_saved"):][:900]
+    assert "`retryable: false`" in para
+    assert "`recovery`" in para and "dashboardUrl`" in para
+    assert "regenerate" in para.lower()
+    assert "Do not run `create_lightning_enable_account` again" in para
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_preflight_refusals_are_relayed_not_worked_around(path: Path):
+    text = _flat(read(path))
+    para = text[text.index("storage_not_durable"):][:900]
+    assert "Nothing was paid" in para
+    assert "Relay the `message`" in para and "stop" in para.lower()
+    assert "do not work around" in para.lower()
+
+
+@pytest.mark.parametrize("path", (SELL, PRODUCER), ids=rel)
+def test_an_inactive_key_is_a_human_step(path: Path):
+    text = _flat(read(path))
+    para = text[text.index("`active: false`"):][:900]
+    assert "themselves" in para
+    assert "Do not open the file yourself" in para
+    assert "`apiKeyStorage.path`" in para
+
+
+def test_sell_url_key_file_names_and_signals():
+    text = _flat(read(SELL))
+    store = _flat(_section(read(SELL), "### 4. Where the API key was saved"))
+    for needle in ("`claim-<proxyId>.key`", "`keyRotated: true`", "`replayed: true`", "`apiKeyStorage.written",
+                   "`apiKeyStorage.active", "`LIGHTNING_ENABLE_API_KEY`"):
+        assert needle in store, needle
+    assert "`keyRecovery`" in text
+
+
+def test_signup_key_file_name():
+    assert "`account-<merchantId>.key`" in _flat(read(PRODUCER))
+
+
+def test_recovery_warning_is_raised_before_the_paid_step():
+    sell = read(SELL)
+    before_pay = sell[: sell.index("### 3. Claim with `sell_url`")]
+    flat = _flat(before_pay)
+    assert "`recoveryWarning`" in flat
+    para = flat[flat.index("`recoveryWarning`"):][:700]
+    assert "before" in para.lower() and "recovery" in para.lower()
+
+
+@pytest.mark.parametrize("name", ("create-l402-proxy", "offer-agent-service", "producer-setup"))
+def test_key_by_hand_passages_cover_key_files(name: str):
+    """A key the signup or claim saved beside the config is copied by the human."""
+    text = _flat(read(SKILLS / name / "SKILL.md"))
+    assert "`account-<merchantId>.key`" in text and "`claim-<proxyId>.key`" in text
+    assert "Do not open the file yourself" in text
+
+
+def test_restart_steps_do_not_assume_the_new_key_is_active():
+    for path in (PRODUCER, SKILLS / "lightning-enable-account" / "SKILL.md"):
+        text = _flat(read(path))
+        assert "`apiKeyStorage.active" in text, rel(path)
+
+
+# --------------------------------------------------------------------------- #
+# 6. verify-producer and sell-with-lightning-address agree on the claim token
+# --------------------------------------------------------------------------- #
+# The first successful `sell_url` result carries `verification` with the
+# ownership token (lightning-enable-mcp producer_sell_url._verification_block,
+# in the pinned 2.6.0); only a replay comes back without it, and then
+# `l402_producer(action="verification_token")` issues one. The token is meant
+# to be published on the seller's site or DNS, so showing it is expected.
+
+_NO_TOKEN_FROM_SELL_URL = re.compile(
+    r"`sell_url`[^.|]{0,80}\b(?:doesn't|does not|don't|never)\s+(?:include|carry|return)[^.|]{0,40}\bverification"
+    r"|`sell_url`[^.|]{0,40}result,?\s+which carries no token"
+    r"|ran through `sell_url`, so there's no token",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("path", (VERIFY_SKILL, SELL), ids=rel)
+def test_no_skill_says_the_first_sell_url_result_lacks_the_token(path: Path):
+    hits = _NO_TOKEN_FROM_SELL_URL.findall(_flat(read(path)))
+    assert not hits, hits
+
+
+def test_both_skills_say_the_sell_url_result_carries_the_token():
+    sell = _flat(read(SELL))
+    assert "The claim response carries the verification token" in sell
+    verify = _flat(read(VERIFY_SKILL))
+    assert "The first successful `sell_url` result carries `verification.token`" in verify
+    assert 'l402_producer(action="verification_token"' in verify

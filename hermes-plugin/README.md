@@ -6,7 +6,7 @@ connect, within a budget you set, and sell its own APIs over L402.
 This package bundles two things:
 
 - **The [Lightning Enable MCP server](https://github.com/refined-element/lightning-enable-mcp)**,
-  pinned to `lightning-enable-mcp==2.6.0` and started with `uvx`.
+  pinned to `lightning-enable-mcp==2.7.0` and started with `uvx`.
 - **15 Lightning Enable skills** that walk the agent through wallet setup,
   paying L402 endpoints, discovering paid APIs, selling an API, and
   agent-to-agent commerce on Nostr.
@@ -24,13 +24,16 @@ Requires Hermes 1.0.0 or newer and [`uv`](https://docs.astral.sh/uv/) on your
 ## Connect a wallet
 
 Ask your agent to **"set up my agent wallet"**. The `agent-wallet-setup` skill
-walks through it. With an NWC wallet such as Alby Hub, the agent asks the wallet
-for a connection, you approve it in the wallet, and no connection secret is
+walks through it. With an NWC wallet such as Alby Hub, the agent calls
+`setup_wallet` with `action="connect"` and gives you the approval link it
+returns; you approve the connection in the wallet, and no connection secret is
 pasted into the chat. The wait for your approval is bounded (at most 120 seconds
 per check) and fails cleanly if nobody answers.
 
-You can also supply a wallet through your Hermes `.env` instead. The package
-forwards these optional variables to the server when they are set:
+The skills never ask you for a connection string, key, or macaroon in chat.
+For a wallet without a connect link, or for Strike or LND, put the credential
+in your Hermes `.env` yourself. The package forwards these optional variables
+to the server when they are set:
 
 | Variable | Use |
 |---|---|
@@ -59,7 +62,7 @@ Use a wallet that holds only what you are willing to let an agent spend.
 
 ## What this package does on your machine (disclosure)
 
-- **Runs a local process:** `uvx lightning-enable-mcp==2.6.0`, which downloads
+- **Runs a local process:** `uvx lightning-enable-mcp==2.7.0`, which downloads
   that exact version from PyPI on first use, then runs it over stdio for as long
   as Hermes has the server loaded.
 - **Network calls:** the Lightning Enable API (`api.lightningenable.com`), the
@@ -103,6 +106,19 @@ Use a wallet that holds only what you are willing to let an agent spend.
 - **Payments:** tools in this server can pay Lightning invoices and L402
   challenges from the wallet you connect. That is the point of the package;
   the safeguards above keep a person in the loop.
+- **Signup and URL-claim credentials:** MCP 2.7.0 never returns the merchant
+  API key in any signup or `sell_url` result, including replay and error paths.
+  It reports `apiKeyStorage { written, location, path, active, host, error }`.
+  Paths refer to the MCP server host; `active` means it will use that key
+  after restart, not that the path must be the config file. This is
+  **transcript/data-minimization hardening**, not a sandbox or a reduction in
+  key permissions: host file access can still read credentials. The skills
+  tell the agent not to open those files. Paid retry and dashboard/support
+  recovery are described in the bundled
+  [MCP 2.7.0 guide](skills/producer-setup/references/mcp-270-recovery.md).
+  Container/hosted signup and claims require actual persistent storage and
+  `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1` before a new payment; a saved paid
+  state needs writable storage and is not blocked by the durability flag.
 - **No telemetry** and no background reporting beyond the calls above.
 - **No self-updates.** New versions arrive only through a reviewed pin bump in
   the Hermes plugin catalog and `hermes plugins update lightning-enable`. Use

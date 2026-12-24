@@ -34,8 +34,11 @@ API to sell, and the price. Everything between those decisions is a tool call.
 2. **Connect and bound the wallet** — `setup_wallet` (NWC-first), `get_balance`,
    then `budget action=tighten` so the agent runs on a short leash.
 3. **Buy an account** — `create_lightning_enable_account` pays the ~100-sat Fast
-   Lane challenge and stores the API key. The MCP restarts once so the
-   producer tools unlock.
+   Lane challenge and saves the API key on the MCP server's machine; the key
+   never appears in chat. The agent tells you where it is. If another
+   account's key is already configured, the new one goes to its own key file
+   and you decide whether to make it the active one. The MCP restarts once so
+   the producer tools unlock.
 4. **Wire the receive wallet** — `l402_producer action=configure_receive` points
    the merchant at the same NWC wallet, so sales land where you expect. With no
    argument it reuses the MCP's own wallet; it refuses (and says so) if that

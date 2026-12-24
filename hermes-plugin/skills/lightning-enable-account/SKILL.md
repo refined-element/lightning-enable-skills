@@ -156,8 +156,18 @@ l402_producer(action="status")
   `receive.nwcConnectionString` (`"<set>"` or `"<unset>"`). The checklist and
   recent challenges come along too; this skill does not need them.
 - **"API key required":** no key is loaded. If the human created the account in
-  this session, the MCP needs a restart. Do **not** run
-  `create_lightning_enable_account` again: that pays for a second account.
+  this session and the signup reported `apiKeyStorage.active: true`, the MCP
+  needs a restart. If it reported `active: false`, inspect only the returned
+  `location` and `apiKeyStorage.path`, not the file: the key may be in the
+  config under an environment override or in a separate key file.
+  `apiKeyNote` says why. The human opens that file themselves and configures
+  the value in their MCP
+  configuration, and restarts. Do not open the file yourself. Do **not** run
+  `create_lightning_enable_account` again: it returns no key, and with a
+  different email it pays for a second account. For `already_activated`,
+  missing-key and ambiguous-payment recovery, follow
+  [MCP 2.7.0 recovery](../producer-setup/references/mcp-270-recovery.md);
+  never use signup or renewal as a recovery payment.
 - **`success: false` with `httpStatus: 403`:** the account is blocked by
   subscription enforcement. This is the lapse case. Go to
   [Reading a 403](#reading-a-403) and use the quote, which still answers.
