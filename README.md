@@ -134,17 +134,17 @@ cd lightning-enable-skills
 # Read the installer, then check it against the digest the manifest records.
 # This is the one step nothing can do for you: it is what makes the rest trustworthy.
 sha256sum tools/install_skills.py
-python3 -c "import json; print(json.load(open('manifests/2a3a407249316aa3d0e3917b545c7d98e26dc3c4.json'))['installer_sha256'])"
+python3 -c "import json; print(json.load(open('manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json'))['installer_sha256'])"
 
 # Stage the pinned bundle somewhere that is NOT a skills folder. The commit
 # comes from the manifest, so there is no version for you to type.
 python3 tools/install_skills.py fetch \
-    --manifest manifests/2a3a407249316aa3d0e3917b545c7d98e26dc3c4.json \
+    --manifest manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json \
     --staging ./le-skills-staging
 
 # Verify the whole bundle against that local manifest, then install
 python3 tools/install_skills.py install \
-    --manifest manifests/2a3a407249316aa3d0e3917b545c7d98e26dc3c4.json \
+    --manifest manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json \
     --staging ./le-skills-staging \
     --dest ~/.claude/skills \
     --skill agent-wallet-setup

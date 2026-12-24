@@ -15,6 +15,7 @@ See [`../docs/INSTALL.md`](../docs/INSTALL.md) for the install flow.
 
 | Commit | Manifest | Bundle files | `tools/install_skills.py` SHA-256 |
 |---|---|---|---|
+| `3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89` | [`3f48a533…json`](3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json) | 50 | see the manifest's `installer_sha256` |
 | `2a3a407249316aa3d0e3917b545c7d98e26dc3c4` | [`2a3a4072…json`](2a3a407249316aa3d0e3917b545c7d98e26dc3c4.json) | 50 | see the manifest's `installer_sha256` |
 | `b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7` | [`b3d0f2ff…json`](b3d0f2ff5b94d8ad24350a0411edb0075c6fe2f7.json) | 50 | see the manifest's `installer_sha256` |
 | `b9575cad915e29cbe53b987492deeb716ae4b33c` | [`b9575cad…json`](b9575cad915e29cbe53b987492deeb716ae4b33c.json) | 50 | see the manifest's `installer_sha256` |
@@ -30,7 +31,7 @@ manifest and compare before the first run:
 
 ```bash
 sha256sum tools/install_skills.py
-python3 -c "import json;print(json.load(open('manifests/2a3a407249316aa3d0e3917b545c7d98e26dc3c4.json'))['installer_sha256'])"
+python3 -c "import json;print(json.load(open('manifests/3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89.json'))['installer_sha256'])"
 ```
 
 Those two must agree. They are published together on purpose: the manifest you
