@@ -17,8 +17,8 @@ unlocks.
 
 The skills target Lightning Enable MCP 2.x and call only the tool names its
 default `standard` profile advertises. Signup and `sell_url` recovery follow the
-released **2.7.0** contract; the Hermes plugin pins
-`lightning-enable-mcp==2.7.0`. See the
+released **2.7.0** contract, unchanged in 2.7.1; the Hermes plugin pins
+`lightning-enable-mcp==2.7.1`. See the
 [credential-storage and recovery guide](skills/producer-setup/references/mcp-270-recovery.md).
 
 ### Get started

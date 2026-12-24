@@ -506,8 +506,9 @@ show it.
 
 - **Success:** report the sats paid and the body, as above.
 - **`requiresConfirmation: true`:** the amount is above the auto-approve tier,
-  or it is the session's first payment; `confirmationReason` (MCP 2.7.1+) says
-  which.
+  or it is the session's first payment (the default
+  `session.requireApprovalForFirstPayment: true`); `confirmationReason`
+  (MCP 2.7.1+) says which.
   The code went to the human, never to you. Ask for it, then repeat the call with
   the same `url` and `max_sats` and `confirmation_nonce="<code>"`. Codes are
   bound to the amount, the tool, and the URL. Never guess one.
