@@ -5,7 +5,7 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
-        "lightning-enable-mcp==2.6.0"
+        "lightning-enable-mcp==2.7.0"
       ],
       "env": {
         "NWC_CONNECTION_STRING": "${NWC_CONNECTION_STRING}",

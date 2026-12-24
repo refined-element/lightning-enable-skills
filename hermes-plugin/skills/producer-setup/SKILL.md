@@ -181,20 +181,19 @@ create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
   `key_file`, or `none`), `path`, `active`, `host`, and `error`. `apiKeyNote`
   says the same in words; repeat it to the human. Say "saved" and give the
   path, never the key.
-  - **`apiKeyStorage.active: true`:** the key is in
-    `~/.lightning-enable/config.json` as `lightningEnableApiKey`. Go on to the
-    restart.
-  - **`active: false`:** the key is saved in its own file, usually
-    `~/.lightning-enable/account-<merchantId>.key` (`apiKeyStorage.path` has
-    the exact name), because the config slot already holds another account's
-    key, a `LIGHTNING_ENABLE_API_KEY` environment value overrides it, or
-    `config.json` could not be updated (`apiKeyNote` says which). Nothing was
-    overwritten, and after a restart the MCP still loads the key it had. Making the new key the active
-    one is a human step: the human opens the file at `apiKeyStorage.path`
-    themselves and puts the value in their own MCP configuration (the
-    `LIGHTNING_ENABLE_API_KEY` variable or the config file). Do not open the
-    file yourself, and do not edit the configuration. Until they do, the
-    producer tools act on the other account.
+  - **`apiKeyStorage.active: true`:** the server will use this stored key after
+    a restart. `active` is not a location test: read `location` and `path` for
+    where it was saved. A matching environment value equals the stored key
+    even when it is in a key file. Without an environment override, the
+    config slot (`lightningEnableApiKey`) must still hold that key.
+  - **`active: false`:** the server will not load this key after a restart.
+    It may be in the config slot under a different environment override, or
+    in `account-<merchantId>.key` beside the config (`apiKeyStorage.path`
+    gives the actual absolute path). `apiKeyNote` explains whether another
+    account's key was configured or the config could not be updated. Making
+    this key active is a human step: the human opens the file themselves
+    and configures it outside chat. Do not open the file yourself, and do
+    not edit the configuration. Until then, do not act on the wrong account.
 - **Refused before payment:** `error: "storage_not_durable"` or
   `"storage_not_writable"`, with `stage: "preflight"` and `paid: false`.
   Nothing was paid and no invoice was requested. The MCP refused because it
@@ -203,6 +202,26 @@ create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
   config directory it cannot write. Relay the `message` to the human word for
   word and stop; do not work around it (no other directory, no environment
   change of your own). Once the human has fixed the storage, call again.
+- **Paid storage refusal:** `storage_not_writable` with `paid: true` means
+  the saved paid signup cannot finish because the config or signup state
+  directory is unwritable. The check happens before sending the saved token.
+  A saved paid signup is not refused for `storage_not_durable`. Relay the
+  recovery instructions, have the operator fix storage, then retry with the
+  same arguments promptly; this paid retry requests no new invoice or payment.
+- **`payment_refused`:** the wallet was not asked: `paid: false`,
+  `paidThisCall: false`. Relay `message` and any confirmation requirement;
+  do not raise limits or change storage flags yourself. After the operator
+  resolves it, retry with the same email and arguments under the approved
+  ceiling. A resumed `paying` state can submit only the same saved invoice,
+  and only when the ledger proves it was not submitted and it is unexpired.
+- **`payment_state_unknown` or `payment_unproven`:** stop automatic retries.
+  `paid: "unknown"` is not proof that money was spent, nor proof of no debit;
+  `paidThisCall` may be `"unknown"` on the call that asked the wallet, but is
+  false on resumed calls. Relay `recovery.instructions`, check the wallet's
+  history for the payment hash through an authorized read, and contact
+  support when unresolved. Never request a new invoice or change the email
+  to recover. Do not delete or edit signup state or the operation ledger.
+  This is not a promise that retrying will finish for free without proof.
 - **Paid, key not saved:** `error: "api_key_not_saved"`,
   `stage: "key_storage"`, `paid: true`, `accountCreated: true`,
   `retryable: false`. The account exists, but its key is not on disk. Give the
@@ -220,18 +239,25 @@ create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
   and pays nothing. The note states the server's deadline when the server
   sends one; otherwise it says the token is accepted for a limited time after
   the challenge.
-- **Paid, final:** `paid: true` (or `"unknown"`) with `retryable: false`, such
-  as `merchant_exists`, `api_key_not_returned`, `invalid_l402_token`,
-  `payment_unproven`, or `payment_state_unknown`. Do not run the tool again
-  and do not pay again. Give the human `message`, `warning`, and
-  `recovery.instructions` (the dashboard, or support@lightningenable.com with
-  the payment hash).
-- **`signup_busy`:** another call for the same email is still running. This
-  call requested and paid nothing. Wait for the other call to finish, then
-  call again with the same email.
-- **`already_activated`:** an earlier call finished this signup. Nothing was
-  requested or paid. `apiKeyStorage` says where the key was stored; if no key
-  was stored, follow `recovery.instructions`.
+- **Paid, final:** `paid: true` with `retryable: false`, such as
+  `merchant_exists`, `api_key_not_returned`, or `invalid_l402_token`. Do not
+  run the tool again and do not pay again. Give the human `message`,
+  `warning`, and `recovery.instructions` (dashboard or support with the
+  payment hash). A paid 2xx without a key is `api_key_not_returned`, not
+  success: `phase: "paid"`, storage `written: false`, `location: "none"`.
+- **`signup_busy`:** another call for the same email is still running.
+  `paid: "unknown"`, `paidThisCall: false`; this call requested and paid
+  nothing. Wait for that call before a same-arguments retry.
+- **`signup_lock_failed`:** the lock could not be created. `paid` describes
+  the saved state (true, false, or `"unknown"`), not a new debit;
+  `paidThisCall: false`. Relay the error and any paid recovery deadline.
+  The operator fixes storage before a same-arguments retry. Never remove
+  the lock or state yourself; a stopped holder's lock expires after ten minutes.
+- **`already_activated`:** the earlier signup is finished, and this call
+  requested and paid nothing (`paidThisCall: false`). Storage is reported
+  only if its recorded fingerprint still matches the file on disk. Without
+  a matching stored key this is `success: false`, `retryable: false` with
+  dashboard recovery; follow `recovery.instructions`, not another signup.
 - `paidThisCall` says whether this call's own payment went through (`true`,
   `false`, or `"unknown"`); `paid` says whether the fee for this email is paid
   at all.
@@ -244,6 +270,10 @@ create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
   (`apiKeyStorage.active: true`, or the human has put it in place), tell the
   human to restart the MCP — in Claude Code or Claude Desktop, that means
   restarting the app.
+
+For the release-pinned state machine, deadline rules, and storage semantics,
+see [MCP 2.7.0 recovery](references/mcp-270-recovery.md). A paid retry
+uses exactly the same arguments; `tokenExpiresAt` is not the invoice expiry.
 
 After the restart, confirm the key is live:
 

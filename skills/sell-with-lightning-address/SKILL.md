@@ -158,28 +158,45 @@ instead of `recovery_email` for a Nostr key, never both.
   threshold. Ask the operator for the code from the MCP's console and call
   again with the same arguments plus `confirmation_nonce="<code>"`. Never guess
   a code.
-- **`success: false` with `paid: true` (or `"unknown"`):** the payment is
-  spent. Never pay again and never change an argument. Except for
-  `claim_busy` (below), read the `recovery` block (`keyRecovery` when the key
-  could not be saved):
-  - **It has `retryDeadlineNote`:** follow `message` and `instructions`. When
-    they say to call `sell_url` again with **exactly the same arguments**, do
-    it before the deadline the note states: the call skips the payment and
-    redeems the saved token. The note gives the server's `tokenExpiresAt`
-    when the server sends one; otherwise it says the token is accepted for a
-    limited time after the challenge. If it keeps failing, see
-    [Errors](#errors).
-  - **It has `method`** (for example after `api_key_not_returned`, or
-    `invalid_l402_token` on a paid claim): this tool cannot finish the claim.
-    Do not call again, and do not start a new claim for the same URL. Give
-    the operator `recovery.instructions`: the dashboard with the claim's
-    recovery email, or support@lightningenable.com with the payment hash.
-- **`error: "claim_busy"`** (`stage: "claim_lock"`): another call for the same
-  claim is still running. This call requested and paid nothing. Wait for it to
-  finish, then call again with the same arguments. `claim_lock_failed` means
-  the claim's lock file could not be created; nothing was requested or paid by
-  this call. Relay the `message`; the operator fixes the directory, then call
-  again.
+- **`success: false` with `paid: true`:** the payment is spent. Never pay
+  again and never change an argument. Read the `recovery` block (`keyRecovery`
+  when the key could not be saved):
+  - **It has `retryDeadlineNote`** (`retryable: true`): follow `message` and
+    `instructions`. When they say to call `sell_url` again with **exactly the
+    same arguments**, do it before the deadline the note states: the call
+    skips the payment and redeems the saved token. The note gives the
+    server's `tokenExpiresAt` when the server sends one; otherwise it says the
+    token is accepted for a limited time after the challenge.
+    `tokenExpiresAt` is not the invoice's `expiresAt`. If it keeps failing,
+    see [Errors](#errors).
+  - **It has `method`** (`retryable: false`, for example after
+    `api_key_not_returned`, or `invalid_l402_token` on a paid claim): this
+    tool cannot finish the claim. Do not call again, and do not start a new
+    claim for the same URL. Give the operator `recovery.instructions`: the
+    dashboard with the claim's recovery email, or support@lightningenable.com
+    with the payment hash.
+- **`payment_refused`** (`paid: false`, `paidThisCall: false`): the
+  wallet was not asked. Relay `message` and any confirmation requirement; do
+  not raise limits or change storage flags yourself. After the operator
+  resolves it, call again with the same arguments. The saved invoice is reused
+  while it is valid; a resumed `paying` claim can submit only the same saved
+  invoice, and only when the ledger proves it was never submitted.
+- **`payment_state_unknown` or `payment_unproven`**
+  (`retryable: false`): stop. `paid: "unknown"` is not proof that money was
+  spent, nor proof that it was not. Relay `recovery.instructions`: check the
+  wallet's history for the payment hash and contact support. Never request a
+  new invoice, start a new claim, or change an argument to recover. Do not
+  delete or edit the claim state, its lock, or the operation ledger.
+- **`error: "claim_busy"`** (`stage: "claim_lock"`, `paid: "unknown"`,
+  `paidThisCall: false`): another call for the same claim is still running.
+  This call requested and paid nothing. Wait for it to finish, then call again
+  with the same arguments.
+- **`claim_lock_failed`** (`stage: "claim_lock"`,
+  `paidThisCall: false`): the claim's lock file could not be created. `paid`
+  comes from the saved claim (true, false, or `"unknown"`), not from this
+  call, which paid nothing. Relay the `message` and any paid recovery deadline;
+  the operator fixes the directory, then call again with the same arguments.
+  Never remove the lock or the state yourself.
 - **`success: false` with `paid: false`:** nothing was charged. See
   [Errors](#errors), fix the named argument, and call again.
 - **`error: "storage_not_durable"` or `"storage_not_writable"`**
@@ -190,6 +207,16 @@ instead of `recovery_email` for a Nostr key, never both.
   the operator word for word and stop; do not work around it (no other
   directory, no environment change of your own, no fallback script). Once the
   operator has fixed the storage, call again with the same arguments.
+- **`storage_not_writable` with `paid: true`** (`paidThisCall: false`,
+  `retryable: true`): the claim was paid earlier, but the config or claim
+  directory cannot be written, so the tool refused before sending the saved
+  token. A paid claim is not refused for `storage_not_durable`. Relay the
+  recovery block; once the operator makes the directory writable, call again
+  with exactly the same arguments before its deadline. No new payment.
+- **`storage_not_*` with `paid: "unknown"`** (no recovery block): the payment
+  may have been made but is unproven. After the operator fixes storage, the
+  next call asks the wallet or the ledger about it; it never pays a second
+  time and finishes only if the payment can be confirmed.
 - **`error: "api_key_not_saved"`** (`stage: "key_storage"`, `paid: true`,
   `accountCreated: true`, `retryable: true`): the claim is paid and the account
   and proxy exist, but the key could not be written, so the claim is not
@@ -199,6 +226,9 @@ instead of `recovery_email` for a Nostr key, never both.
   `keyRecovery.retryDeadlineNote`: it replays the paid claim without paying,
   the server rotates the key, and the new key is saved. Never pay again, and
   never change an argument.
+
+The full code table and storage rules for MCP 2.7.0 are in
+[MCP 2.7.0 recovery](../producer-setup/references/mcp-270-recovery.md).
 
 ### 4. Where the API key was saved
 
@@ -210,20 +240,23 @@ the same in words. Repeat `apiKeyNote` to the operator, tell them which file
 holds the key and that it is the account's credential (the only one if
 `recovery` is `none`), and never try to show the key.
 
-- **`apiKeyStorage.written: true`, `apiKeyStorage.active: true`:** the key is
-  in `~/.lightning-enable/config.json` as `lightningEnableApiKey` (that slot
-  was empty or held this account's key). Restart the MCP so `l402_producer`
+- **`apiKeyStorage.written: true`, `apiKeyStorage.active: true`:** the server will use this
+  key after a restart. `active` is not a location test: read `location` and
+  `path` for where it was saved. With a `LIGHTNING_ENABLE_API_KEY` environment
+  value set, `active` means that environment value equals the stored key, even
+  when the key is in a key file; without one, the config slot
+  (`lightningEnableApiKey`) still holds it. Restart the MCP so `l402_producer`
   uses it.
-- **`apiKeyStorage.written: true`, `active: false`:** the key is saved in its
-  own file, usually `~/.lightning-enable/claim-<proxyId>.key`
-  (`apiKeyStorage.path` has the exact name), because the config slot already
-  holds another account's key, a `LIGHTNING_ENABLE_API_KEY` environment value
-  overrides it, or `config.json` could not be updated (`apiKeyNote` says
-  which). Nothing was overwritten, and the running
-  server keeps the key it had. Making this key the one the server loads is a
-  human step: the operator opens the file at `apiKeyStorage.path` themselves
-  and puts the value in their own MCP configuration. Do not open the file
-  yourself, and do not edit the configuration.
+- **`apiKeyStorage.written: true`, `active: false`:** the server will not load
+  this key after a restart. It may be in the config slot under a different
+  environment value, or in its own file beside the config, usually
+  `claim-<proxyId>.key` (`apiKeyStorage.path` gives the absolute path on the
+  MCP server's machine). `apiKeyNote` explains whether another account's key
+  was configured or the config could not be updated. Nothing was overwritten,
+  and the running server keeps the key it had. Making this key the one the
+  server loads is a human step: the operator opens the file at
+  `apiKeyStorage.path` themselves and configures it outside chat. Do not open
+  the file yourself, and do not edit the configuration.
 - **`keyRotated: true`:** this claim had been redeemed before, so the server
   issued a new key and **every earlier key for this account stopped working**.
   The new key is the only valid one. Tell the operator that any key stored

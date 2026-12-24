@@ -241,11 +241,11 @@ l402_producer(action="publish", proxy_id="<proxyId>")
 
 This calls `PUT /api/proxy/{proxyId}/manifest/settings` with
 `manifestEnabled` and `manifestPubliclyListed` set to `true`, using the key the
-MCP server loaded. Prefer it. If that key belongs to another account (the
-claim's key sits in a `claim-<proxyId>.key` file: `sell_url` reported
-`apiKeyStorage.active: false`), or there is no MCP, either the operator opens
-that file themselves, configures the server with the key, and restarts it (do
-not open the file yourself), or,
+MCP server loaded. Prefer it. If that key belongs to another account
+(`sell_url` reported `apiKeyStorage.active: false`; `apiKeyStorage.path` names
+where the claim's key was saved, usually a `claim-<proxyId>.key` file), or
+there is no MCP, either the operator opens that file themselves, configures
+the server with the key, and restarts it (do not open the file yourself), or,
 with the operator's yes, run `scripts/verify.sh list <proxyId>` with
 `LIGHTNING_ENABLE_SHELL_API_KEY` set by the operator. See
 [After the token](#after-the-token) for the listing errors.

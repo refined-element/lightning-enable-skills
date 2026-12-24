@@ -220,11 +220,18 @@ the human, and the plugin forwards it to the bundled server. For the phone
 setup, see
 [Run L402 anywhere: Hermes + NWC](https://docs.lightningenable.com/products/agentic-commerce/hermes-nwc-setup).
 
-**Docker.** Use `"command": "docker"` with
-`"args": ["run", "--rm", "-i", "refinedelement/lightning-enable-mcp:latest"]`.
+**Docker.** Not for Hermes. Use `"command": "docker"` with
+`"args": ["run", "--rm", "-i", "-v", "lightning-enable-config:/home/mcpuser/.lightning-enable", "-e", "LIGHTNING_ENABLE_PERSISTENT_STORAGE=1", "refinedelement/lightning-enable-mcp:2.7.0"]`.
+The named volume preserves configuration, keys, and payment-recovery state.
+The image sets `LIGHTNING_ENABLE_CONTAINER=1`. Signup and `sell_url` refuse
+before invoicing or paying without `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`;
+that variable declares real persistent storage, it does not create it. Hosted
+operators setting `LIGHTNING_ENABLE_HOSTED=1` need the same persistent-storage
+opt-in and a durable, writable config directory. The human sets these up;
+never change environment flags merely to bypass a refusal.
 A container sees neither the host's environment nor `~/.lightning-enable/`
-unless they are passed in: `-e NAME` in `args` forwards one variable, and a
-volume mount shares the config directory.
+unless passed in: `-e NAME` forwards one variable; the human configures secrets
+outside chat. On Hermes use only the plugin's bundled, pinned server.
 
 ### 2. Install
 
