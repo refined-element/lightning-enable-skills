@@ -261,9 +261,13 @@ create_lightning_enable_account(email="<the user's email>", max_sats=<ceiling>)
 - `paidThisCall` says whether this call's own payment went through (`true`,
   `false`, or `"unknown"`); `paid` says whether the fee for this email is paid
   at all.
-- **Confirmation gate:** if the payment is over the auto-approve threshold, the
-  MCP prints a confirmation code to its **console**, where the human can read it
-  and you cannot. Ask the **human** for the code, then re-call the same tool with
+- **Confirmation gate:** if the payment is over the auto-approve threshold, or
+  it is the first payment of the server session (the default
+  `session.requireApprovalForFirstPayment: true` asks for a code whatever the
+  amount), the MCP prints a confirmation code to its **console**, where the
+  human can read it and you cannot. From MCP 2.7.1 the result's
+  `confirmationReason` says which (`first_payment` or `above_threshold`). Ask
+  the **human** for the code, then re-call the same tool with
   `confirmation_nonce="<code>"`. Never guess a code.
 - **Restart:** the API-key-gated tools (`l402_producer`, `agent_services`) load
   their key at startup. Once the new key is the active one
@@ -625,7 +629,7 @@ never retry a call that failed on a cap.
 | `endpoint_retired` | An operator soft-retired that resource path | Use a different path, or ask an operator to clear the retirement. |
 | `validationErrors` on a create call | A field failed validation — often a bad URL or a name that is too long | Fix the named field and call again. The body says which one. |
 | The self-test payment is refused | The wallet will not pay its own invoice | Pay from a second wallet, or skip the purchase — the 402 already proves the mint. |
-| A payment needs a confirmation code | The amount is over the auto-approve threshold | Ask the human to read the code from the MCP's console, then re-call with `confirmation_nonce`. |
+| A payment needs a confirmation code | The amount is over the auto-approve threshold, or it is the session's first payment (`confirmationReason` says which) | Ask the human to read the code from the MCP's console, then re-call with `confirmation_nonce`. |
 
 ## Safety rules
 

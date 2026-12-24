@@ -16,10 +16,22 @@ def text(name):
     return re.sub(r"\s+", " ", (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8"))
 
 
+PIN = "lightning-enable-mcp==2.7.1"  # 2.7.1 kept the 2.7.0 credential boundary unchanged.
+
+
 def test_plugin_pins_released_credential_boundary():
     config = json.loads((ROOT / "hermes-plugin/mcp.json").read_text(encoding="utf-8"))
-    assert config["mcpServers"]["lightning-enable"]["args"] == ["lightning-enable-mcp==2.7.0"]
-    assert "lightning-enable-mcp==2.7.0" in (ROOT / "hermes-plugin/README.md").read_text(encoding="utf-8")
+    assert config["mcpServers"]["lightning-enable"]["args"] == [PIN]
+    readme = (ROOT / "hermes-plugin/README.md").read_text(encoding="utf-8")
+    assert PIN in readme and "==2.7.0" not in readme
+
+
+@pytest.mark.parametrize("name", ["producer-setup", "pay-l402-anywhere", "discover-paid-apis",
+                                  "lightning-enable-account", "agent-wallet-setup"])
+def test_confirmation_gate_names_first_payment(name):
+    value = text(name)
+    assert "first payment" in value
+    assert "requireApprovalForFirstPayment" in value or "confirmationReason" in value
 
 
 @pytest.mark.parametrize("name", ["producer-setup", "sell-with-lightning-address"])

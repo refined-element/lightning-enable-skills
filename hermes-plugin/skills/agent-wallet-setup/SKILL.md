@@ -221,7 +221,7 @@ setup, see
 [Run L402 anywhere: Hermes + NWC](https://docs.lightningenable.com/products/agentic-commerce/hermes-nwc-setup).
 
 **Docker.** Not for Hermes. Use `"command": "docker"` with
-`"args": ["run", "--rm", "-i", "-v", "lightning-enable-config:/home/mcpuser/.lightning-enable", "-e", "LIGHTNING_ENABLE_PERSISTENT_STORAGE=1", "refinedelement/lightning-enable-mcp:2.7.0"]`.
+`"args": ["run", "--rm", "-i", "-v", "lightning-enable-config:/home/mcpuser/.lightning-enable", "-e", "LIGHTNING_ENABLE_PERSISTENT_STORAGE=1", "refinedelement/lightning-enable-mcp:2.7.1"]`.
 The named volume preserves configuration, keys, and payment-recovery state.
 The image sets `LIGHTNING_ENABLE_CONTAINER=1`. Signup and `sell_url` refuse
 before invoicing or paying without `LIGHTNING_ENABLE_PERSISTENT_STORAGE=1`;
@@ -492,7 +492,9 @@ anything else.
 
 ### 7. Hosted or headless hosts
 
-A payment above the auto-approve threshold needs a code a human reads back to
+A payment above the auto-approve threshold, or the first payment of a server
+session (the default `session.requireApprovalForFirstPayment: true`), needs a
+code a human reads back to
 you. On a laptop the code goes to the server's console (stderr). On a hosted
 server (a claude.ai connector, a container, a fleet) nobody may be watching
 stderr, so the operator picks a **confirmation channel** with

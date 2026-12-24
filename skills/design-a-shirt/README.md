@@ -66,7 +66,8 @@ does not hold funds; the payment provider facilitates custody and settlement.
 - You approve the design and confirm the rights to the artwork; the agent never
   ticks those boxes, and there is no route that lets it.
 - Every amount is shown before it is paid, and the shirt waits for your yes.
-  Above the auto-approve threshold the MCP sends a confirmation code to you,
+  Above the auto-approve threshold, and for the first payment of a server
+  session by default, the MCP sends a confirmation code to you,
   never to the agent.
 - Your name and street address go only into the claim page; the agent asks for
   size, state and ZIP only.
