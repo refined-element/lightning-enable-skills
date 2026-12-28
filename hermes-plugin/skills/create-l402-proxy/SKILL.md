@@ -12,7 +12,9 @@ description: >-
   charge once for a single file or answer (use sell-this), to add L402 inside
   the API's own code so it keeps its own domain and auth (use
   l402-server-integration), or to buy someone else's endpoint (use
-  pay-l402-anywhere).
+  pay-l402-anywhere). Lightning Enable skill, from Refined Element, LLC; use
+  only when the user has named or already chose Lightning Enable, not to
+  auto-route a generic request (installing it is not choosing it).
 ---
 
 # Create an L402 proxy
@@ -120,35 +122,55 @@ Check four things in the result:
    `true`. Otherwise stop; see 403 `l402_not_enabled` under "What can go wrong".
 3. **A receive wallet is set.** `receive.configured` is `true`. Report the
    wallet as `receive.provider` plus `<set>` or `<not set>`; never print a key or
-   a connection string. If nothing is configured, wire the MCP's own NWC wallet:
+   a connection string. If nothing is configured, set a **separate, receive-only
+   wallet outside the chat** — the default is not the agent's spending wallet.
+   Two routes keep every secret out of the conversation:
+
+   - **A receive-only NWC connection on the dashboard.** The human opens the
+     Lightning Enable dashboard (the configured host,
+     `api.lightningenable.com` by default) and on the **Settings** page under
+     **Payment Provider** chooses **Nostr Wallet Connect (your own wallet)**,
+     enters a connection string minted **receive-only** (invoice permissions
+     only) in a wallet app (CoinOS, Alby Hub, or CLINK), and saves it. Then
+     re-run `l402_producer(action="status")` and check `receive.configured`.
+   - **A Lightning Address**, via the
+     [`sell-with-lightning-address`](../sell-with-lightning-address/) skill —
+     public, receive-only, and never a wallet secret.
+
+   **Reusing the agent's spending wallet is a separate, consented choice.** The
+   no-argument configure_receive call reuses the MCP's own NWC wallet and
+   **sends its NWC connection string to the Lightning Enable service** — the
+   configured host, at `PUT /api/merchant/nwc-connection` — where it is
+   **stored on the merchant account**, server-side, and set as the payout lane.
+   That string is a live wallet credential: it **lets the service transact on
+   that wallet**, and **the local MCP budget does not bound** what the service
+   can do with it. Do it only with the human's **explicit, informed consent**,
+   after naming the recipient (the Lightning Enable service on the configured
+   host), the storage (on the merchant account, server-side), and the authority
+   it grants (Lightning calls on that one wallet, outside the MCP's budget).
+   **Signing up or approving spending does not authorize** reusing the spending
+   wallet. Only after that explicit yes:
 
    ```
    l402_producer(action="configure_receive")
    ```
 
-   With no argument, it reuses the NWC wallet this MCP pays from and switches the
-   account's provider to `nwc`. Success reads `provider: "nwc"`,
-   `nwcConnectionString: "<set>"`, and `usedMcpWallet: true`. If the result
-   says the string was stored but the provider switch failed, retry the same
-   call; retrying is safe.
+   Success reads `provider: "nwc"`, `nwcConnectionString: "<set>"`, and
+   `usedMcpWallet: true`. If the result says the string was stored but the
+   provider switch failed, retry the same call; retrying is safe. If the MCP's
+   wallet is LND, Strike, or OpenNode, the tool refuses and names it, because
+   none of those is a connection string — fall back to the receive-only routes
+   above. Do not ask for the string in chat and do not pass it to
+   `configure_receive`.
 
-   If the MCP has no NWC wallet yet, connect one first with the one-click
-   flow: `setup_wallet(action="connect")` returns an approval link
-   (`approvalUrl` for Alby Hub, `walletAuthUri` with `wallet="nwa"`) that the
-   human opens and approves in the wallet; then
-   `setup_wallet(action="status", wait_seconds=60)` saves it. The full flow is
-   [`agent-wallet-setup`](../agent-wallet-setup/), step 4. A wallet without a
+   If you do reuse the spending wallet and the MCP has no NWC wallet connected
+   yet, connect one first with the one-click flow: `setup_wallet(action="connect")`
+   returns an approval link (`approvalUrl` for Alby Hub, `walletAuthUri` with
+   `wallet="nwa"`) the human opens and approves in the wallet; then
+   `setup_wallet(action="status", wait_seconds=60)` saves it (the full flow is
+   [`agent-wallet-setup`](../agent-wallet-setup/), step 4). A wallet without a
    connect link goes into `NWC_CONNECTION_STRING` in the MCP server's
-   environment, by the human.
-
-   If the MCP's wallet is LND, Strike, or OpenNode, the tool refuses and names
-   it, because none of those is a connection string. The human then sets the
-   receive wallet on the Lightning Enable dashboard themselves, outside the
-   chat: on the [Settings page](https://api.lightningenable.com/dashboard/settings),
-   under **Payment Provider**, choose a provider (for NWC, **Nostr Wallet
-   Connect (your own wallet)** with a connection string from CoinOS, Alby Hub,
-   or CLINK) and save. Then re-run `l402_producer(action="status")`. Do not ask
-   for the string in chat and do not pass it to `configure_receive`.
+   environment, by the human — never pasted in chat.
 4. **Proxy room on the plan.** `proxies.count` is how many proxies the account
    has. The Free Producer Sandbox allows 1 proxy, and a proxy that was taken
    down still counts. If the account is at its cap, reuse the existing proxy
@@ -465,7 +487,7 @@ retry a call that failed on a cap.
 | `validationErrors` on a call | A field failed validation, often a bad URL or a name that is too long | Fix the named field and call again. |
 | 400 "already exists" on `add_endpoint` | The `endpoint_id`, or the method and path, is already on the proxy | Use a different `endpoint_id`, or edit the route in the dashboard. |
 | 422 `listing_verification_failed` on `publish` | The proxy has no price above 0 | Check `default_price_sats`, then publish again. |
-| 500 or 503 when a challenge mints, `payment_provider_not_configured`, or `challenge_persist_failed` | No receive wallet, or the mint could not be recorded | Re-run `l402_producer(action="configure_receive")`, then `action="status"`. A challenge that cannot be recorded is refused, never served unrecorded. |
+| 500 or 503 when a challenge mints, `payment_provider_not_configured`, or `challenge_persist_failed` | No receiving wallet, or the mint could not be recorded | Set the receiving wallet (step 0 — receive-only by default; spending-wallet reuse only with explicit consent), then `action="status"`. A challenge that cannot be recorded is refused, never served unrecorded. |
 | 403 `l402_not_enabled` | The trial ended, the plan does not include L402, or the account is inactive | Check `l402_producer(action="status")` for the plan and subscription status. |
 | The self-test payment is refused | The wallet will not pay its own invoice | Pay from a second wallet, or stop at the 402. |
 | The amount paid differs from the advertised price | `price_sats` on the route differs from `default_price_sats` | Set them equal, or set the route's charge in the dashboard and confirm **Sync**. |

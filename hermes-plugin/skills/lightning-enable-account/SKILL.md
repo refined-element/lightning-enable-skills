@@ -6,13 +6,15 @@ description: >-
   words; renew or prepay the Agentic Commerce plan in sats over L402 with
   renew_lightning_enable_subscription after an explicit human yes; and confirm
   the credit landed. Use when the user asks "what plan am I on", "is my account
-  paid", "when does my trial end", "renew my subscription in sats", "keep my
-  account on the paid plan", "did my renewal go through", or when an API call
-  returns 403 with action_required renew_subscription. Do NOT use to create an
-  account (use producer-setup), to sell an API or a one-off resource (use
-  create-l402-proxy or sell-this), to pay someone else's L402 endpoint (use
+  paid", "when does my trial end", "renew my subscription in sats", or when an
+  API call returns 403 with action_required renew_subscription. Do NOT use to
+  create an account (use producer-setup), to sell an API or a one-off resource
+  (use create-l402-proxy or sell-this), to pay someone else's L402 endpoint (use
   pay-l402-anywhere), or to change card billing (send the human to the
-  dashboard or support@lightningenable.com).
+  dashboard or support@lightningenable.com). Lightning Enable skill, from
+  Refined Element, LLC; use only when the user has named or already chose
+  Lightning Enable, not to auto-route a generic request (installing it is not
+  choosing it).
 ---
 
 # Lightning Enable account

@@ -12,7 +12,9 @@ description: >-
   "ownership_verification_required"). Do NOT use to create the paid endpoint in
   the first place (use sell-with-lightning-address, producer-setup, or
   create-l402-proxy), or to check how an endpoint behaves over L402 (use
-  l402-compatibility-report).
+  l402-compatibility-report). Lightning Enable skill, from Refined Element, LLC;
+  use only when the user has named or already chose Lightning Enable, not to
+  auto-route a generic request (installing it is not choosing it).
 ---
 
 # Verify producer ownership
