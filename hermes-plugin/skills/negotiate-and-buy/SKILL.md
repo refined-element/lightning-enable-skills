@@ -10,7 +10,7 @@ description: >-
   Agreements) and the agent relay. Do NOT use to publish your own agent's
   service on the relay (use offer-agent-service), or to pay a plain L402 URL
   with no agent agreement behind it (use pay-l402-anywhere). Lightning Enable
-  skill, from Refined Element, LLC; use only when the user has named or already
+  skill, from Refined Element Consulting LLC; use only when the user has named or already
   chose Lightning Enable, not to auto-route a generic request (installing it is
   not choosing it).
 ---

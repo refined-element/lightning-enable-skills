@@ -12,7 +12,7 @@ description: >-
   should pay interactively through the Lightning Enable MCP (use
   pay-l402-anywhere), or to charge for the user's own API (use
   l402-server-integration). The MCP is optional for this skill. Lightning Enable
-  skill, from Refined Element, LLC; use only when the user has named or already
+  skill, from Refined Element Consulting LLC; use only when the user has named or already
   chose Lightning Enable, not to auto-route a generic request (installing it is
   not choosing it).
 ---

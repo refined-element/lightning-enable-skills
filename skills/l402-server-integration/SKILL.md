@@ -12,7 +12,7 @@ description: >-
   Lightning". Do NOT use to put an API behind a paid proxy without code changes
   (use create-l402-proxy), to sell a one-off resource (use sell-this), or to
   make the user's code pay someone else's L402 API (use l402-client-integration).
-  Lightning Enable skill, from Refined Element, LLC; use only when the user has
+  Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has
   named or already chose Lightning Enable, not to auto-route a generic request
   (installing it is not choosing it).
 ---

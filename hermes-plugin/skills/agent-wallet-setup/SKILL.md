@@ -11,8 +11,7 @@ description: >-
   to pay a specific URL once the wallet works (use pay-l402-anywhere), or for
   Lightning Enable account billing (use lightning-enable-account). The human
   approves the wallet connection or places its credential in configuration
-  themselves, outside the chat. Lightning Enable skill, from Refined Element,
-  LLC; use only when the user has named or already chose Lightning Enable, not to
+  themselves, outside the chat. Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning Enable, not to
   auto-route a generic request (installing it is not choosing it).
 ---
 

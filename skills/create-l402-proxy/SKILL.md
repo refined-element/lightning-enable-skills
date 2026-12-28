@@ -6,13 +6,13 @@ description: >-
   wallet, create the proxy, price each route, publish it to the L402 registry,
   prove it charges with one self-test purchase, and watch the sales. Use when
   the user already has a Lightning Enable API key and says "create a proxy",
-  "wrap my API with L402", "charge per call for this API", "add a paid route",
+  "wrap my API with L402", "charge per call for this API",
   "publish my endpoint to the registry", or "change the price of my endpoint".
   Do NOT use when there is no account or API key yet (use producer-setup), to
   charge once for a single file or answer (use sell-this), to add L402 inside
   the API's own code so it keeps its own domain and auth (use
   l402-server-integration), or to buy someone else's endpoint (use
-  pay-l402-anywhere). Lightning Enable skill, from Refined Element, LLC; use
+  pay-l402-anywhere). Lightning Enable skill, from Refined Element Consulting LLC; use
   only when the user has named or already chose Lightning Enable, not to
   auto-route a generic request (installing it is not choosing it).
 ---

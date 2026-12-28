@@ -11,8 +11,7 @@ description: >-
   producer", "get me a paid endpoint"). Do NOT use for a one-off paywall when an
   account already exists (use sell-this), or to BUY someone else's L402 resource
   (use pay-l402-anywhere). The human supplies a funded NIP-47 wallet, a spend
-  ceiling, the upstream API, and the price. Lightning Enable skill, from Refined
-  Element, LLC; use only when the user has named or already chose Lightning
+  ceiling, the upstream API, and the price. Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning
   Enable, not to auto-route a generic request (installing it is not choosing it).
 ---
 

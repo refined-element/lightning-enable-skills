@@ -7,12 +7,12 @@ description: >-
   fee, wait for the Printful mockup, hand the approval link to the person, quote
   the shirt to their state and ZIP, pay the order after their yes, and hand them
   the private claim link for the shipping address. Optionally publish the
-  approved design as a listing other people can buy. Use when the user says "put
+  approved design as a listing others can buy. Use when the user says "put
   this on a T-shirt", "make me a custom shirt", or "sell my shirt design". Do NOT
   use to buy the store's ready-made merchandise (the store's own catalog
   checkout), to pay a generic L402 API (use pay-l402-anywhere), or to sell an API
   or a digital resource (use sell-this or producer-setup). Lightning Enable
-  skill, from Refined Element, LLC; use only when the user has named or already
+  skill, from Refined Element Consulting LLC; use only when the user has named or already
   chose Lightning Enable, not to auto-route a generic request (installing it is
   not choosing it).
 ---

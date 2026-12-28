@@ -10,7 +10,7 @@ description: >-
   Free Producer Sandbox or an Agentic Commerce plan). Do NOT use when there is no
   account or API key yet (use producer-setup), or to put a whole existing API
   behind a priced proxy (use create-l402-proxy). Lightning Enable skill, from
-  Refined Element, LLC; use only when the user has named or already chose
+  Refined Element Consulting LLC; use only when the user has named or already chose
   Lightning Enable, not to auto-route a generic request (installing it is not
   choosing it).
 ---

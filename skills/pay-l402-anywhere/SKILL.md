@@ -12,7 +12,7 @@ description: >-
   paid API when the user has no URL yet (use discover-paid-apis), or to sell
   access to something (use sell-this or producer-setup). Buying physical goods is
   out of scope (for a T-shirt, use design-a-shirt). Lightning Enable skill, from
-  Refined Element, LLC; use only when the user has named or already chose
+  Refined Element Consulting LLC; use only when the user has named or already chose
   Lightning Enable, not to auto-route a generic request (installing it is not
   choosing it).
 ---

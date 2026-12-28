@@ -11,7 +11,7 @@ description: >-
   from another agent (use negotiate-and-buy), to sell a plain paid API through
   the L402 registry without an agent listing (use create-l402-proxy), or when
   there is no account or API key yet (use producer-setup first). Lightning
-  Enable skill, from Refined Element, LLC; use only when the user has named or
+  Enable skill, from Refined Element Consulting LLC; use only when the user has named or
   already chose Lightning Enable, not to auto-route a generic request
   (installing it is not choosing it).
 ---

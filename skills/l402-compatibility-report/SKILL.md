@@ -12,7 +12,7 @@ description: >-
   or after producer-setup, create-l402-proxy, or l402-server-integration. Do NOT
   use to buy something for its content (use pay-l402-anywhere), to find a paid
   API (use discover-paid-apis), or to build a paywall. Lightning Enable skill,
-  from Refined Element, LLC; use only when the user has named or already chose
+  from Refined Element Consulting LLC; use only when the user has named or already chose
   Lightning Enable, not to auto-route a generic request (installing it is not
   choosing it).
 ---

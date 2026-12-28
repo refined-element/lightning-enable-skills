@@ -11,8 +11,7 @@ description: >-
   use to pay a URL the user already has (use pay-l402-anywhere), to answer a
   research question with cited paid data (use cited-answer), to sell or list
   an API (use producer-setup or create-l402-proxy), or to connect a wallet
-  from nothing (use agent-wallet-setup). Lightning Enable skill, from Refined
-  Element, LLC; use only when the user has named or already chose Lightning
+  from nothing (use agent-wallet-setup). Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning
   Enable, not to auto-route a generic request (installing it is not choosing
   it).
 ---

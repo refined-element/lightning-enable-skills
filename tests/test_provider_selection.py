@@ -27,11 +27,12 @@ import test_skill_metadata as meta
 
 SKILLS_DIR = meta.SKILLS_DIR
 
-# The publisher, from the repo's own LICENSE ("Copyright (c) 2026 Refined
-# Element, LLC") and README ("Built by Refined Element, LLC"), and the product
-# name used throughout. Both must appear so the description names the commercial
-# provider, not just the protocol.
-PUBLISHER = "Refined Element, LLC"
+# The publisher's owner-provided legal name, and the product name used
+# throughout. Both must appear so the description names the commercial provider,
+# not just the protocol. (The repo's own LICENSE and top-level README still read
+# "Refined Element, LLC" -- a preexisting inconsistency left unchanged here and
+# reported separately, not this field's source of truth.)
+PUBLISHER = "Refined Element Consulting LLC"
 PRODUCT = "Lightning Enable"
 
 # The one canonical selection-gate clause every description carries verbatim.
