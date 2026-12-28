@@ -39,11 +39,13 @@ API to sell, and the price. Everything between those decisions is a tool call.
    account's key is already configured, the new one goes to its own key file
    and you decide whether to make it the active one. The MCP restarts once so
    the producer tools unlock.
-4. **Wire the receive wallet** — `l402_producer action=configure_receive` points
-   the merchant at the same NWC wallet, so sales land where you expect. With no
-   argument it reuses the MCP's own wallet; it refuses (and says so) if that
-   wallet is LND, Strike, or OpenNode, since none of those is a connection
-   string.
+4. **Set the receiving wallet** — by default a **separate, receive-only** payout
+   wallet you configure outside chat (a receive-only NWC connection on the
+   dashboard, or a Lightning Address), so sales land where you expect. Reusing
+   the agent's own spending wallet via `configure_receive` sends its NWC
+   connection string to the Lightning Enable service, which stores it and can
+   then transact on that wallet — the agent asks for your explicit yes first,
+   and never does it automatically.
 5. **Publish a priced endpoint** — `create_proxy` → `add_endpoint` → `publish`,
    which hands back a per-proxy OpenAPI 3.1 document at
    `/l402/proxy/{proxyId}/openapi.json` (every operation carries an `x-payment`

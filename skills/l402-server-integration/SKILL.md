@@ -5,15 +5,16 @@ description: >-
   with Lightning Enable's open-source middleware (l402-express on npm,
   L402Server.AspNetCore on NuGet), so callers pay sats per request while the API
   keeps its own domain, auth, and observability. Covers the proxy-versus-native
-  choice, prerequisites, install, pricing patterns, resource binding,
-  idempotency, configuration, troubleshooting, and a self-test. Use when the
-  user is a developer editing their own codebase and says things like "add an
-  L402 paywall to my API", "charge sats per request in my ASP.NET / Express
-  app", "native L402 middleware", or "keep my own auth and still charge over
+  choice, install, pricing, idempotency, configuration, and a self-test. Use
+  when the user is a developer editing their own codebase and
+  says things like "add an L402 paywall to my API", "charge sats per request in
+  my ASP.NET / Express app", or "keep my own auth and still charge over
   Lightning". Do NOT use to put an API behind a paid proxy without code changes
   (use create-l402-proxy), to sell a one-off resource (use sell-this), or to
-  make the user's code pay someone else's L402 API (use
-  l402-client-integration).
+  make the user's code pay someone else's L402 API (use l402-client-integration).
+  Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has
+  named or already chose Lightning Enable, not to auto-route a generic request
+  (installing it is not choosing it).
 ---
 
 # L402 server integration
@@ -101,13 +102,18 @@ them and spends nothing; otherwise the human checks the dashboard.
   distinct endpoints for the life of the account, on challenges per month, and
   on the price of one challenge. The server sets the plan prices; point the human
   at [lightningenable.com](https://www.lightningenable.com) for them.
-- **A receive wallet on the merchant.** Without one, minting a challenge fails
-  with `payment_provider_not_configured`. Strike (the default lane) or the
-  merchant's own wallet over NWC fits L402; OpenNode is a legacy option that does
-  not surface preimages and fits L402 poorly. Set it under **Dashboard →
-  Settings → Payment Provider**, or with
-  `l402_producer(action="configure_receive")` from the MCP (the
-  `create-l402-proxy` and `producer-setup` skills walk through it).
+- **A receiving wallet on the merchant.** Without one, minting a challenge fails
+  with `payment_provider_not_configured`. By default the receiving wallet is a
+  **separate, receive-only** payout wallet the human sets themselves, outside the
+  chat, under **Dashboard → Settings → Payment Provider** (a receive-only NWC
+  connection with invoice permissions, or Strike; OpenNode is a legacy option
+  that does not surface preimages and fits L402 poorly). Reusing the agent's own
+  spending wallet with the no-argument
+  `l402_producer(action="configure_receive")` call **sends its NWC connection
+  string to the Lightning Enable service**, which stores it on the merchant
+  account and can then transact on that wallet, outside the MCP's budget — do
+  that only with the human's explicit, informed consent; the `create-l402-proxy`
+  and `producer-setup` skills walk through it.
 
 Read the status output as the source of truth: plan tier, `l402Enabled`, and the
 receiving wallet (`configured`, `provider`). Report the wallet as `<set>` or

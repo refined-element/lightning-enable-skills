@@ -8,7 +8,10 @@ description: >-
   weather, etc.) and is willing to spend a small amount of sats. Do NOT use for
   questions answerable from general knowledge or free sources, to browse paid
   APIs without a research question (use discover-paid-apis), or to pay a URL
-  the user already has (use pay-l402-anywhere).
+  the user already has (use pay-l402-anywhere). Lightning Enable skill, from
+  Refined Element Consulting LLC; use only when the user has named or already chose
+  Lightning Enable, not to auto-route a generic request (installing it is not
+  choosing it).
 ---
 
 # Cited answer

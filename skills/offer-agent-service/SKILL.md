@@ -10,7 +10,10 @@ description: >-
   "take my listing down", and has a Lightning Enable API key. Do NOT use to buy
   from another agent (use negotiate-and-buy), to sell a plain paid API through
   the L402 registry without an agent listing (use create-l402-proxy), or when
-  there is no account or API key yet (use producer-setup first).
+  there is no account or API key yet (use producer-setup first). Lightning
+  Enable skill, from Refined Element Consulting LLC; use only when the user has named or
+  already chose Lightning Enable, not to auto-route a generic request
+  (installing it is not choosing it).
 ---
 
 # Offer an agent service
@@ -126,12 +129,16 @@ l402_producer(action="status")
 - **`merchant.l402Enabled` and `merchant.isActive`** must both be `true`.
 - **`receive.configured`** must be `true`. Report the wallet as
   `receive.provider` plus `<set>` or `<not set>`, never the key or string. If
-  nothing is configured, run `l402_producer(action="configure_receive")`: with
-  no argument it reuses the MCP's own NWC wallet. If the MCP's wallet is LND,
-  Strike, or OpenNode, the tool refuses and names it; the human then sets the
-  receive wallet on the dashboard's
+  nothing is configured, set a **separate, receive-only** payout wallet outside
+  the chat: the human adds a receive-only NWC connection (invoice permissions
+  only) or another payout provider on the dashboard's
   [Settings page](https://api.lightningenable.com/dashboard/settings), under
-  **Payment Provider**, themselves, outside the chat. Never ask for a
+  **Payment Provider**, themselves, then re-run `action="status"`. Reusing the
+  agent's own spending wallet with the no-argument `configure_receive` call
+  **sends its NWC connection string to the Lightning Enable service**, which
+  stores it on the merchant account and can then transact on that wallet, outside
+  the MCP's budget — do that only with the human's explicit, informed consent
+  (see [`create-l402-proxy`](../create-l402-proxy/) step 0). Never ask for a
   connection string in chat or pass one to a tool.
 - **`proxies.count`** against the plan: the Free Producer Sandbox allows 1
   proxy, and a proxy that was taken down still counts. A Free account that
@@ -322,7 +329,7 @@ Read it, repeat it to the human, and never retry a call that failed on a cap.
 | "Price must be greater than 0 sats" | `price_sats` is 0 or missing | Pass the price, 1 sat or more. |
 | A plan cap error naming the proxy limit (`plan_proxy_limit`) | The Free Producer Sandbox allows 1 proxy, and a retired one still counts | Delete an unused proxy in the dashboard, or add billing. |
 | "API returned 404" on `publish` | The agent marketplace is switched off on that deployment | Stop and tell the human; contact support@lightningenable.com. |
-| A buyer reports 500 or 503, `payment_provider_not_configured`, or `challenge_persist_failed` | No receive wallet, or the challenge could not be recorded | Run `l402_producer(action="configure_receive")`, then `action="status"`. |
+| A buyer reports 500 or 503, `payment_provider_not_configured`, or `challenge_persist_failed` | No receiving wallet, or the challenge could not be recorded | Set a receive-only payout wallet (the receive step above), then `action="status"`. |
 | A buyer reports 403 `l402_not_enabled` | The trial ended, the plan does not include L402, or the account is inactive | Check `l402_producer(action="status")` for the plan and subscription status. |
 | `attest` returns an error | Writing attestations is off on the hosted API | Expected. Do not retry. |
 | A second listing appeared after republishing | Each `publish` creates a proxy | Unpublish the extra one by its proxy id. |

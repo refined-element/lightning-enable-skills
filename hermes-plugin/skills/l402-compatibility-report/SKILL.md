@@ -3,18 +3,18 @@ name: l402-compatibility-report
 description: >-
   Run the Lightning Enable L402 compatibility report on an L402 endpoint. It
   checks, without spending, that an unpaid request gets a valid HTTP 402
-  challenge (every WWW-Authenticate scheme, a priced invoice, its payment hash
-  and expiry, resource binding), then, with one explicitly approved, capped
-  payment, that the paid retry delivers, with the preimage checked against the
-  payment hash. Optional marketplace profiles are reported separately and never
-  change the result. Use when a developer asks to check, test, debug, or
-  diagnose an L402 endpoint ("is my L402 endpoint working", "check this
-  paywall", "run an L402 compatibility report", "check my endpoint before I
-  list it on a marketplace"), or after producer-setup, create-l402-proxy, or
-  l402-server-integration to check the result. Do NOT use to buy something for
-  its content (use pay-l402-anywhere), to find a paid API (use
-  discover-paid-apis), or to build a paywall (use producer-setup,
-  create-l402-proxy, or l402-server-integration).
+  challenge (scheme, priced invoice, payment hash, expiry, resource binding),
+  then, with one explicitly approved, capped payment, that the paid retry
+  delivers, with the preimage checked against the payment hash. Optional
+  marketplace profiles are reported separately and never change the result. Use
+  when a developer asks to check, test, or debug an L402 endpoint ("is my L402
+  endpoint working", "check this paywall", "run an L402 compatibility report"),
+  or after producer-setup, create-l402-proxy, or l402-server-integration. Do NOT
+  use to buy something for its content (use pay-l402-anywhere), to find a paid
+  API (use discover-paid-apis), or to build a paywall. Lightning Enable skill,
+  from Refined Element Consulting LLC; use only when the user has named or already chose
+  Lightning Enable, not to auto-route a generic request (installing it is not
+  choosing it).
 ---
 
 # Lightning Enable L402 compatibility report

@@ -8,11 +8,13 @@ description: >-
   handle the library's errors, and prove the wiring with a test call that costs
   about 1 sat. Use when the user is a developer editing their own codebase and
   says things like "add L402 support to my app", "my code gets a 402 with a
-  Lightning invoice", "call a paid API from Python/.NET/TypeScript", "integrate
-  l402-requests", or "my agent framework needs to pay per call". Do NOT use when
-  an agent should pay interactively through the Lightning Enable MCP (use
+  Lightning invoice", or "integrate l402-requests". Do NOT use when an agent
+  should pay interactively through the Lightning Enable MCP (use
   pay-l402-anywhere), or to charge for the user's own API (use
-  l402-server-integration). The MCP is optional for this skill.
+  l402-server-integration). The MCP is optional for this skill. Lightning Enable
+  skill, from Refined Element Consulting LLC; use only when the user has named or already
+  chose Lightning Enable, not to auto-route a generic request (installing it is
+  not choosing it).
 ---
 
 # L402 client integration

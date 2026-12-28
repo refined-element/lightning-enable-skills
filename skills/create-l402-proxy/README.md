@@ -32,9 +32,11 @@ subscription and never takes a cut of the sats.
 
 ## What it does
 
-1. Reads the account with `l402_producer action=status`: plan, receive wallet,
-   proxy count. Wires a receive wallet with `configure_receive` if there is
-   none.
+1. Reads the account with `l402_producer action=status`: plan, receiving wallet,
+   proxy count. If none is set, the default is a separate, receive-only payout
+   wallet you configure outside chat; reusing the agent's own spending wallet via
+   `configure_receive` sends its connection string to the Lightning Enable
+   service and needs your explicit yes.
 2. Asks you for the upstream URL, the routes, the price, and a self-test
    ceiling, then waits.
 3. `create_proxy`, then one `add_endpoint` per route, then `publish`. You get

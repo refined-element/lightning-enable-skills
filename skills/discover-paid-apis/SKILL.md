@@ -7,12 +7,13 @@ description: >-
   L402 from the user's wallet, or Amazap credits), show current price and the
   signals each source reports, then make at most one bounded trial purchase
   with approval. Use when the user has no URL yet ("find me a weather /
-  finance / health API I can pay for", "what paid APIs are out there", "is
-  there an L402 API for X", "search Amazap for X", "try a paid API"). Do NOT
+  finance / health API I can pay for", "what paid APIs are out there"). Do NOT
   use to pay a URL the user already has (use pay-l402-anywhere), to answer a
   research question with cited paid data (use cited-answer), to sell or list
   an API (use producer-setup or create-l402-proxy), or to connect a wallet
-  from nothing (use agent-wallet-setup).
+  from nothing (use agent-wallet-setup). Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning
+  Enable, not to auto-route a generic request (installing it is not choosing
+  it).
 ---
 
 # Discover paid APIs

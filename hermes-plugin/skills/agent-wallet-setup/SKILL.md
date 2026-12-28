@@ -2,19 +2,17 @@
 name: agent-wallet-setup
 description: >-
   Take an agent from nothing installed to a verified, budget-capped Lightning
-  wallet that pays L402 APIs: install the Lightning Enable MCP (Model Context
-  Protocol) server on the agent's host (Claude Code, Claude Desktop, Cursor,
-  Codex CLI, Hermes), register it, connect a wallet (NWC, Strike, or LND),
-  tighten the spend ceiling, and prove the loop with a 1-sat test payment. Use
-  when the user wants their agent to BUY or PAY over Lightning and the MCP or the
-  wallet is not set up yet ("set up my agent to pay over Lightning", "install the
-  Lightning Enable MCP", "give Claude Code a Lightning wallet", "connect my
-  wallet", "my agent needs to pay L402 APIs"). Do NOT use to sell an API (use
-  producer-setup), to pay a specific URL once the wallet works (use
-  pay-l402-anywhere), or for Lightning Enable account billing (use
-  lightning-enable-account). The human approves the wallet connection (or
-  places its credential in configuration themselves, outside the chat), and
-  gives a rough balance and a spend ceiling.
+  wallet that pays L402 APIs: install the Lightning Enable MCP server on the
+  agent's host, register it, connect a wallet (NWC, Strike, or LND), tighten the
+  spend ceiling, and prove the loop with a 1-sat test payment. Use when the user
+  wants their agent to BUY or PAY over Lightning and the MCP or the wallet is not
+  set up yet ("set up my agent to pay over Lightning", "give my agent a Lightning
+  wallet", "connect my wallet"). Do NOT use to sell an API (use producer-setup),
+  to pay a specific URL once the wallet works (use pay-l402-anywhere), or for
+  Lightning Enable account billing (use lightning-enable-account). The human
+  approves the wallet connection or places its credential in configuration
+  themselves, outside the chat. Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning Enable, not to
+  auto-route a generic request (installing it is not choosing it).
 ---
 
 # Agent wallet setup

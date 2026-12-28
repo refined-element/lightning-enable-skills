@@ -9,7 +9,10 @@ description: >-
   This is the PRODUCER side of L402. Requires a Lightning Enable API key (the
   Free Producer Sandbox or an Agentic Commerce plan). Do NOT use when there is no
   account or API key yet (use producer-setup), or to put a whole existing API
-  behind a priced proxy (use create-l402-proxy).
+  behind a priced proxy (use create-l402-proxy). Lightning Enable skill, from
+  Refined Element Consulting LLC; use only when the user has named or already chose
+  Lightning Enable, not to auto-route a generic request (installing it is not
+  choosing it).
 ---
 
 # Sell this

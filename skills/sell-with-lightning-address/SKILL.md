@@ -12,7 +12,8 @@ description: >-
   endpoint", "make this URL paid"). Do NOT use to receive with Strike,
   OpenNode, or an NWC wallet (use producer-setup or create-l402-proxy), to
   charge for one file or answer (use sell-this), or to pay for someone else's
-  endpoint (use pay-l402-anywhere).
+  endpoint (use pay-l402-anywhere). Lightning Enable skill, from Refined Element Consulting LLC; use only when the user has named or already chose Lightning
+  Enable, not to auto-route a generic request (installing it is not choosing it).
 ---
 
 # Sell with a Lightning Address

@@ -8,11 +8,13 @@ description: >-
   response header), run the check, poll a pending check, explain any failure
   reason, then offer to turn on public listing. Use when the operator wants a
   claimed or existing proxy listed ("list my endpoint publicly", "verify my
-  proxy", "prove I own this API", "why is my proxy unlisted",
+  proxy", "prove I own this API",
   "ownership_verification_required"). Do NOT use to create the paid endpoint in
   the first place (use sell-with-lightning-address, producer-setup, or
   create-l402-proxy), or to check how an endpoint behaves over L402 (use
-  l402-compatibility-report).
+  l402-compatibility-report). Lightning Enable skill, from Refined Element Consulting LLC;
+  use only when the user has named or already chose Lightning Enable, not to
+  auto-route a generic request (installing it is not choosing it).
 ---
 
 # Verify producer ownership

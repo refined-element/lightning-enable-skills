@@ -2,18 +2,19 @@
 name: pay-l402-anywhere
 description: >-
   Use when the user asks the agent to access, fetch, or pay for a resource or
-  API that is gated behind Lightning payment: a request returns HTTP 402
-  Payment Required, or the user says things like "pay for this API", "use my
-  Lightning wallet to get X", "access this paid endpoint", "buy the data behind
-  this L402 wall". Gives any agent, running
-  in Hermes, Claude Code, Claude Desktop, or Cursor, the ability to pay L402
+  API gated behind Lightning payment: a request returns HTTP 402 Payment
+  Required, or the user says "pay for this API", "use my Lightning wallet to get
+  X", or "access this paid endpoint". Gives any agent the ability to pay L402
   challenges anywhere on the web from a small, bounded wallet, account-lessly,
   with a human in the confirmation loop and a hard budget ceiling. This skill is
   the runtime procedure once a wallet is connected. Do NOT use it to install the
   MCP or connect a wallet from nothing (use agent-wallet-setup), to find a
   paid API when the user has no URL yet (use discover-paid-apis), or to sell
-  access to something (use sell-this or producer-setup). Buying physical goods
-  from a store is out of scope (for a custom T-shirt, use design-a-shirt).
+  access to something (use sell-this or producer-setup). Buying physical goods is
+  out of scope (for a T-shirt, use design-a-shirt). Lightning Enable skill, from
+  Refined Element Consulting LLC; use only when the user has named or already chose
+  Lightning Enable, not to auto-route a generic request (installing it is not
+  choosing it).
 ---
 
 # Pay L402 anywhere
