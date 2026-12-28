@@ -121,7 +121,7 @@ hash the installer with a tool you already trust:
 ```bash
 git clone https://github.com/refined-element/lightning-enable-skills
 cd lightning-enable-skills
-git checkout 3f48a533eb711c5cfca5f7b3c09fe63fe25b7e89   # the commit, not main
+git checkout 5c309b3e705f33eba54d4e02cbd2f832cdc5de76   # the commit, not main
 sha256sum tools/install_skills.py
 ```
 
